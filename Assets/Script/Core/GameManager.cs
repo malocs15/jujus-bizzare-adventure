@@ -27,14 +27,24 @@ public class GameManager : MonoBehaviour
         DontDestroyOnLoad(go);
         Instance.sceneFlow = go.AddComponent<SceneFlow>();
         go.AddComponent<AudioManager>();
-        SceneManager.sceneLoaded += Instance.OnFirstSceneLoaded;
-        SceneManager.sceneLoaded += Instance.OnSceneLoaded;
+
+        // Static handlers, removed before being added: never registered twice,
+        // even when Unity keeps static state between two Play sessions.
+        SceneManager.sceneLoaded -= HandleFirstSceneLoaded;
+        SceneManager.sceneLoaded += HandleFirstSceneLoaded;
+        SceneManager.sceneLoaded -= HandleSceneLoaded;
+        SceneManager.sceneLoaded += HandleSceneLoaded;
     }
 
-    void OnFirstSceneLoaded(Scene scene, LoadSceneMode mode)
+    static void HandleFirstSceneLoaded(Scene scene, LoadSceneMode mode)
     {
-        SceneManager.sceneLoaded -= OnFirstSceneLoaded;
-        playerLevel = DefaultLevelFor(scene.name);
+        SceneManager.sceneLoaded -= HandleFirstSceneLoaded;
+        Instance.playerLevel = DefaultLevelFor(scene.name);
+    }
+
+    static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        if (Instance != null) Instance.OnSceneLoaded(scene, mode);
     }
 
     static int DefaultLevelFor(string sceneName)
@@ -54,9 +64,12 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         if (GameObject.FindWithTag("Player") == null) return;
 
-        GameObject menus = Resources.Load<GameObject>("GameplayMenus");
-        if (menus != null) Instantiate(menus);
-        else Debug.LogWarning("GameplayMenus prefab missing from a Resources folder.");
+        foreach (string prefabName in new[] { "HUD", "GameplayMenus" })
+        {
+            GameObject prefab = Resources.Load<GameObject>(prefabName);
+            if (prefab != null) Instantiate(prefab);
+            else Debug.LogWarning(prefabName + " prefab missing from Assets/Resources.");
+        }
     }
 
     // New Game: back to level 1, no checkpoint.
