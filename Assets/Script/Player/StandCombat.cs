@@ -56,6 +56,7 @@ public class StandCombat : MonoBehaviour
         stand = GetComponent<StandController>();
         player = GetComponent<PlayerMovement>();
         Energy = maxEnergy;
+        if (hitbox != null) hitbox.parryNeedsSkill = true;
     }
 
     void Start()
@@ -151,7 +152,7 @@ public class StandCombat : MonoBehaviour
     private void TryStartCharge()
     {
         if (!CanAttack(chargedCost) || !stand.IsSummoned) return;
-        // TODO S1-J2 : ne l'autoriser qu'une fois la compétence débloquée (niveau 5, section 4.1)
+        if (!PlayerProgression.IsUnlocked(Skill.ChargedPunch)) return;
         IsCharging = true;
         ChargeProgress = 0f;
         chargeTimer = 0f;

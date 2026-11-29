@@ -70,6 +70,7 @@ public class StandGrab : MonoBehaviour
 
     public bool TryGrab()
     {
+        if (!PlayerProgression.IsUnlocked(Skill.Grab)) return false;
         if (player.State != PlayerState.Locomotion || !stand.IsSummoned) return false;
 
         IGrabbable target = FindTarget();
