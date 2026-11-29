@@ -28,6 +28,7 @@ public class GameManager : MonoBehaviour
         Instance.sceneFlow = go.AddComponent<SceneFlow>();
         go.AddComponent<AudioManager>();
         SceneManager.sceneLoaded += Instance.OnFirstSceneLoaded;
+        SceneManager.sceneLoaded += Instance.OnSceneLoaded;
     }
 
     void OnFirstSceneLoaded(Scene scene, LoadSceneMode mode)
@@ -45,6 +46,25 @@ public class GameManager : MonoBehaviour
             case "Sandbox": return MaxLevel;
             default: return 1;
         }
+    }
+
+        // Every scene: unfreeze the game, and add the menus where the player is.
+    void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    {
+        Time.timeScale = 1f;
+        if (GameObject.FindWithTag("Player") == null) return;
+
+        GameObject menus = Resources.Load<GameObject>("GameplayMenus");
+        if (menus != null) Instantiate(menus);
+        else Debug.LogWarning("GameplayMenus prefab missing from a Resources folder.");
+    }
+
+    // New Game: back to level 1, no checkpoint.
+    public void StartNewGame(string firstScene)
+    {
+        playerLevel = 1;
+        lastCheckpointId = "";
+        LoadScene(firstScene);
     }
 
     [ContextMenu("Grant level")]
@@ -71,7 +91,7 @@ public class GameManager : MonoBehaviour
     }
 
     [ContextMenu("Reload current scene")]
-    void ReloadCurrentScene()
+    public void ReloadCurrentScene()
     {
         LoadScene(SceneManager.GetActiveScene().name);
     }

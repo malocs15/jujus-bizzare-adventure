@@ -66,6 +66,7 @@ public class ThirdPersonCamera : MonoBehaviour
 
     void Update()
     {
+        if (GameplayMenus.IsOpen) return; // menus need the mouse
         if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
             Cursor.lockState = CursorLockMode.None;
