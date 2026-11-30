@@ -18,11 +18,17 @@ public class SteeringAgent : MonoBehaviour
     public float avoidWeight = 2f;
     public LayerMask obstacleLayers = ~0;
 
+    [Header("Wander")]
+    public float wanderDistance = 3f;     // circle centre, in front of the agent
+    public float wanderRadius = 2f;
+    public float wanderJitter = 120f;     // how fast the aim drifts, degrees per second
+
     [HideInInspector] public Transform ignoreTarget;   // the player: chased, not avoided
 
     public Vector3 Velocity { get; private set; }
 
     Vector3 steering;   // force requested this frame
+    float wanderAngle;
 
     // Head straight to a point.
     public void Seek(Vector3 target)
@@ -37,6 +43,17 @@ public class SteeringAgent : MonoBehaviour
         float distance = Vector3.Distance(transform.position, targetPosition);
         float prediction = distance / Mathf.Max(maxSpeed, 0.01f);
         Seek(targetPosition + targetVelocity * prediction);
+    }
+
+    // Roam randomly: aim at a point drifting on a circle in front of the agent (Reynolds wander).
+    // dt is the caller's WorldTime delta, so wandering freezes with the time stop.
+    public void Wander(float dt)
+    {
+        wanderAngle += Random.Range(-wanderJitter, wanderJitter) * dt;
+        Vector3 forward = Flat(Velocity).sqrMagnitude > 0.01f ? Flat(Velocity).normalized : Flat(transform.forward).normalized;
+        Vector3 centre = transform.position + forward * wanderDistance;
+        Vector3 offset = Quaternion.AngleAxis(wanderAngle, Vector3.up) * forward * wanderRadius;
+        Seek(centre + offset);
     }
 
     // Slow down, stopping in about a quarter of a second.
