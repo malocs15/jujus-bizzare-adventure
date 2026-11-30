@@ -118,7 +118,9 @@ public class Projectile : MonoBehaviour, IDeflectable
                 amount = damage,
                 point = point,
                 direction = velocity.normalized,
-                source = Owner != null ? Owner : gameObject
+                // The projectile itself is the source: the target can tell a (deflected) projectile
+                // from a punch, and still find the shooter through Projectile.Owner
+                source = gameObject
             });
         }
         Destroy(gameObject);
