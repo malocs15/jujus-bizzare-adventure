@@ -15,6 +15,7 @@ public class GameManager : MonoBehaviour
 
     public int PlayerLevel => playerLevel;
     public string LastCheckpointId => lastCheckpointId;
+    [SerializeField] string currentLevelScene = "";   // the gameplay scene the save refers to
 
     public event Action<int> LevelUp;
     public event Action PlayerDied;
@@ -64,6 +65,18 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         if (GameObject.FindWithTag("Player") == null) return;
 
+        // Entering a new gameplay scene: its checkpoints start from zero, and we save.
+        if (scene.name != currentLevelScene)
+        {
+            currentLevelScene = scene.name;
+            lastCheckpointId = "";
+            WriteSave();
+        }
+        else
+        {
+            RespawnAtCheckpoint();
+        }
+
         foreach (string prefabName in new[] { "HUD", "GameplayMenus" })
         {
             GameObject prefab = Resources.Load<GameObject>(prefabName);
@@ -72,12 +85,24 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // New Game: back to level 1, no checkpoint.
+    // New Game: back to level 1, no checkpoint, old save removed.
     public void StartNewGame(string firstScene)
     {
         playerLevel = 1;
         lastCheckpointId = "";
+        currentLevelScene = "";
+        SaveSystem.Delete();
         LoadScene(firstScene);
+    }
+
+    // Continue: back to the saved scene, level and checkpoint.
+    public void ContinueGame()
+    {
+        if (!SaveSystem.TryLoad(out SaveData data)) return;
+        playerLevel = data.level;
+        lastCheckpointId = data.checkpointId;
+        currentLevelScene = data.scene;
+        LoadScene(data.scene);
     }
 
     [ContextMenu("Grant level")]
@@ -91,6 +116,7 @@ public class GameManager : MonoBehaviour
     public void SetCheckpoint(string id)
     {
         lastCheckpointId = id;
+        WriteSave();
     }
 
     public void NotifyPlayerDied()
@@ -107,5 +133,37 @@ public class GameManager : MonoBehaviour
     public void ReloadCurrentScene()
     {
         LoadScene(SceneManager.GetActiveScene().name);
+    }
+
+    void WriteSave()
+    {
+        if (string.IsNullOrEmpty(currentLevelScene)) return;
+        SaveSystem.Save(new SaveData
+        {
+            scene = currentLevelScene,
+            level = playerLevel,
+            checkpointId = lastCheckpointId
+        });
+    }
+
+    // Same scene reloaded (Retry or Continue): put the player back on the last checkpoint.
+    void RespawnAtCheckpoint()
+    {
+        if (string.IsNullOrEmpty(lastCheckpointId)) return;
+
+        Checkpoint target = null;
+        foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
+            if (cp.checkpointId == lastCheckpointId) target = cp;
+        if (target == null) return;
+
+               // Two objects carry the Player tag (root and model): find the movement script instead.
+        PlayerMovement movement = FindFirstObjectByType<PlayerMovement>();
+        if (movement == null) return;
+        GameObject player = movement.gameObject;
+        // The CharacterController must be off to move the player by hand.
+        CharacterController cc = player.GetComponent<CharacterController>();
+        if (cc != null) cc.enabled = false;
+        player.transform.SetPositionAndRotation(target.transform.position, target.transform.rotation);
+        if (cc != null) cc.enabled = true;
     }
 }

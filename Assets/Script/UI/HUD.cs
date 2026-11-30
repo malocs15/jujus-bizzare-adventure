@@ -44,7 +44,8 @@ public class HUD : MonoBehaviour
     {
         if (Instance != this) return;
 
-        GameObject player = GameObject.FindWithTag("Player");
+        PlayerMovement movement = FindFirstObjectByType<PlayerMovement>();
+        GameObject player = movement != null ? movement.gameObject : null;
         if (player != null)
         {
             playerHealth = player.GetComponentInChildren<Health>();
