@@ -1,0 +1,332 @@
+using UnityEngine;
+
+// Geb (S2-M2): N'Doul's water Stand, hunting under the sand of one sand field.
+// It cannot be hurt: it disappears when N'Doul is hit (S2-M4 calls Vanish).
+// Listening: roams under the sand and listens to NoiseSystem.
+// Tracking: swims to the last noise it heard, with a visible wake.
+// Striking: rumbles as a warning while still following the noise, then strikes from below.
+// Recovering: short pause, then back to listening.
+// Only the sand is dangerous: a player standing on rock is never hit.
+public class Geb : EnemyBase<Geb.GebState>
+{
+    public enum GebState { Listening, Tracking, Striking, Recovering }
+
+    [Header("Territory")]
+    public BoxCollider territory;              // the sand field Geb lives under
+    public float maxNoiseOutside = 6f;         // noises further than this outside the field are ignored
+
+    [Header("Hearing")]
+    public float hearingRange = 40f;           // a noise of intensity 1 (running, stone impact) carries this far;
+                                               // walking (0.35) only carries 0.35 x this distance
+    public float memoryTime = 3f;              // how long a heard noise stays worth chasing
+
+    [Header("Movement")]
+    public float wanderSpeed = 2f;
+    public float edgeMargin = 8f;              // while roaming, turns back this far from the field's edge
+    public float trackSpeed = 8.5f;            // well above the player's run (5 m/s): running away does not work
+    public float strikeStartDistance = 1.2f;   // starts the warning this close to the noise
+
+    [Header("Strike")]
+    public float warningTime = 0.6f;           // rumble before the claw comes out
+    public float warningSpeedFactor = 0.8f;    // keeps following the noise during the rumble
+    public float strikeRadius = 2.3f;          // Geb lands a little behind a running player
+    public float strikeDamage = 50f;           // two strikes kill: running on the sand is deadly
+    public float recoverTime = 1f;
+
+    [Header("Feedback")]
+    public GameObject wake;                    // sand mound and dust shown while it moves towards a noise
+    public ParticleSystem eruption;            // sand burst when it strikes
+    public Transform claw;                     // spikes popping out of the sand
+    public AudioSource audioSource;
+    public AudioClip rumbleSound;
+    public AudioClip strikeSound;
+
+    Vector3 target;            // where Geb is heading (always a point on the sand)
+    float targetLoudness;
+    float targetAge;
+    bool hasTarget;
+    float stateTimer;
+    PlayerNoise playerNoise;
+    Health playerHealth;
+
+    protected override void Start()
+    {
+        base.Start();
+        health.Invulnerable = true;            // only N'Doul can stop Geb
+        if (player != null)
+        {
+            playerNoise = player.GetComponent<PlayerNoise>();
+            playerHealth = player.GetComponent<Health>();
+        }
+        if (claw != null) claw.localScale = new Vector3(1f, 0f, 1f);
+    }
+
+    void OnEnable() { NoiseSystem.NoiseEmitted += OnNoise; }
+    void OnDisable() { NoiseSystem.NoiseEmitted -= OnNoise; }
+
+    protected override void SetupStates()
+    {
+        fsm.Add(GebState.Listening, enter: EnterListening, tick: TickListening);
+        fsm.Add(GebState.Tracking, enter: EnterTracking, tick: TickTracking);
+        fsm.Add(GebState.Striking, enter: EnterStriking, tick: TickStriking);
+        fsm.Add(GebState.Recovering, enter: EnterRecovering, tick: TickRecovering);
+        ChangeState(GebState.Listening);
+    }
+
+    protected override void Update()
+    {
+        base.Update();
+        if (WorldTime.DeltaTime > 0f) StayInTerritory();
+        AnimateClaw();
+        FollowWorldTime();
+    }
+
+    // Geb's dust, eruption and rumble freeze with the time stop like the rest of the world
+    void FollowWorldTime()
+    {
+        foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
+        {
+            ParticleSystem.MainModule main = ps.main;
+            main.simulationSpeed = WorldTime.Scale;
+        }
+        if (audioSource == null) return;
+        if (WorldTime.Scale <= 0f && audioSource.isPlaying) audioSource.Pause();
+        else if (WorldTime.Scale > 0f) audioSource.UnPause();
+    }
+
+    // Called by N'Doul's defeat (S2-M4): Geb leaves for good.
+    public void Vanish()
+    {
+        gameObject.SetActive(false);
+    }
+
+    protected override void OnDied()
+    {
+        Vanish();
+    }
+
+    // ---------- Hearing ----------
+
+    void OnNoise(Vector3 position, float intensity)
+    {
+        if (WorldTime.Scale <= 0f) return;   // time stop: nothing is heard
+        if (!FindSandPoint(position, out Vector3 sandPoint)) return;
+
+        // A noise carries intensity x hearingRange metres; what is left of it is its loudness for Geb
+        float distance = FlatDistance(transform.position, sandPoint);
+        float loudness = intensity - distance / hearingRange;
+        if (loudness <= 0f) return;
+
+        // A fresh, louder noise elsewhere keeps Geb busy: a quieter one only wins once it has forgotten,
+        // or if it comes from the same place (a player moving keeps refreshing the target)
+        bool sameSpot = hasTarget && FlatDistance(sandPoint, target) < 3f;
+        bool busy = hasTarget && targetAge < memoryTime && loudness < targetLoudness * 0.8f;
+        if (busy && !sameSpot) return;
+        // Once the rumble has started, Geb is committed: only the noise it is striking can move it
+        if (State == GebState.Striking && !sameSpot) return;
+
+        target = sandPoint;
+        targetLoudness = loudness;
+        targetAge = 0f;
+        hasTarget = true;
+        if (State == GebState.Listening) ChangeState(GebState.Tracking);
+    }
+
+    // Projects a noise onto the sand of the territory. A stone landing on a rock island
+    // gives the closest sand point next to it. False if the noise is too far from the field.
+    bool FindSandPoint(Vector3 position, out Vector3 sandPoint)
+    {
+        sandPoint = position;
+        if (territory == null) return false;
+
+        Bounds b = territory.bounds;
+        Vector3 clamped = new Vector3(Mathf.Clamp(position.x, b.min.x, b.max.x), position.y,
+                                      Mathf.Clamp(position.z, b.min.z, b.max.z));
+        if (FlatDistance(clamped, position) > maxNoiseOutside) return false;
+
+        if (IsSand(clamped, out sandPoint)) return true;
+        for (float radius = 1f; radius <= 5f; radius += 1f)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 offset = Quaternion.AngleAxis(i * 45f, Vector3.up) * Vector3.forward * radius;
+                Vector3 p = clamped + offset;
+                if (b.Contains(new Vector3(p.x, b.center.y, p.z)) && IsSand(p, out sandPoint)) return true;
+            }
+        }
+        return false;
+    }
+
+    static readonly RaycastHit[] groundHits = new RaycastHit[8];
+
+    // Looks straight down for the ground, skipping anything that moves (the player's
+    // CharacterController, a thrown stone): only the static level counts as ground.
+    static bool IsSand(Vector3 p, out Vector3 groundPoint)
+    {
+        groundPoint = p;
+        int count = Physics.RaycastNonAlloc(new Vector3(p.x, p.y + 20f, p.z), Vector3.down, groundHits, 60f,
+                                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+        RaycastHit ground = default;
+        float best = float.MaxValue;
+        for (int i = 0; i < count; i++)
+        {
+            RaycastHit h = groundHits[i];
+            if (h.rigidbody != null || h.collider is CharacterController) continue;
+            if (h.distance < best)
+            {
+                best = h.distance;
+                ground = h;
+            }
+        }
+        if (best == float.MaxValue) return false;
+        groundPoint = ground.point;
+        return ground.collider.GetComponentInParent<SandSurface>() != null;
+    }
+
+    // ---------- States ----------
+
+    void EnterListening()
+    {
+        hasTarget = false;
+        SetWake(false);
+    }
+
+    void TickListening()
+    {
+        steering.maxSpeed = wanderSpeed;
+        if (territory != null && !IsAwayFromEdge(transform.position))
+            steering.Seek(territory.bounds.center);   // too close to the edge: head back to the middle
+        else
+            steering.Wander(WorldTime.DeltaTime);
+    }
+
+    bool IsAwayFromEdge(Vector3 p)
+    {
+        Bounds b = territory.bounds;
+        return p.x > b.min.x + edgeMargin && p.x < b.max.x - edgeMargin
+            && p.z > b.min.z + edgeMargin && p.z < b.max.z - edgeMargin;
+    }
+
+    void EnterTracking()
+    {
+        SetWake(true);
+    }
+
+    void TickTracking()
+    {
+        float dt = WorldTime.DeltaTime;
+        targetAge += dt;
+        if (targetAge > memoryTime * 2f)
+        {
+            ChangeState(GebState.Listening);   // lost the trail
+            return;
+        }
+
+        steering.maxSpeed = trackSpeed;
+        steering.Seek(target);
+        if (FlatDistance(transform.position, target) < strikeStartDistance) ChangeState(GebState.Striking);
+    }
+
+    void EnterStriking()
+    {
+        stateTimer = 0f;
+        PlaySound(rumbleSound);
+    }
+
+    void TickStriking()
+    {
+        float dt = WorldTime.DeltaTime;
+        stateTimer += dt;
+        targetAge += dt;
+
+        // During the rumble Geb keeps following the noise: running away on the sand is not enough
+        steering.maxSpeed = trackSpeed * warningSpeedFactor;
+        if (FlatDistance(transform.position, target) > 0.3f) steering.Seek(target);
+        else steering.Brake();
+
+        if (stateTimer >= warningTime) Strike();
+    }
+
+    void Strike()
+    {
+        if (eruption != null) eruption.Play();
+        PlaySound(strikeSound);
+        clawTimer = 0f;
+
+        // Only a player standing on the sand above Geb is hit: rock is safe
+        if (player != null && playerHealth != null && playerHealth.IsAlive
+            && playerNoise != null && playerNoise.OnSand
+            && FlatDistance(player.position, transform.position) <= strikeRadius)
+        {
+            Vector3 away = player.position - transform.position;
+            away.y = 0f;
+            if (away.sqrMagnitude < 0.01f) away = player.forward;
+            playerHealth.TakeDamage(new DamageInfo
+            {
+                amount = strikeDamage,
+                point = transform.position,
+                direction = away.normalized,
+                source = gameObject
+            });
+        }
+        hasTarget = false;                     // this noise has been answered
+        ChangeState(GebState.Recovering);
+    }
+
+    void EnterRecovering()
+    {
+        stateTimer = 0f;
+        SetWake(false);
+    }
+
+    void TickRecovering()
+    {
+        stateTimer += WorldTime.DeltaTime;
+        targetAge += WorldTime.DeltaTime;
+        steering.Brake();
+        if (stateTimer < recoverTime) return;
+        ChangeState(hasTarget && targetAge < memoryTime ? GebState.Tracking : GebState.Listening);
+    }
+
+    // ---------- Helpers ----------
+
+    // Geb never leaves its sand field, and stays at the sand surface
+    void StayInTerritory()
+    {
+        if (territory == null) return;
+        Bounds b = territory.bounds;
+        Vector3 p = transform.position;
+        Vector3 clamped = new Vector3(Mathf.Clamp(p.x, b.min.x, b.max.x), p.y, Mathf.Clamp(p.z, b.min.z, b.max.z));
+        if (IsSand(clamped, out Vector3 ground)) clamped.y = ground.y;
+        transform.position = clamped;
+    }
+
+    // The claw pops out quickly, then sinks back (follows WorldTime: frozen by the time stop)
+    float clawTimer = 99f;
+    void AnimateClaw()
+    {
+        if (claw == null) return;
+        clawTimer += WorldTime.DeltaTime;
+        float t = clawTimer < 0.15f ? clawTimer / 0.15f : 1f - Mathf.Clamp01((clawTimer - 0.6f) / 0.5f);
+        claw.localScale = new Vector3(1f, Mathf.Clamp01(t), 1f);
+    }
+
+    void SetWake(bool visible)
+    {
+        if (wake != null) wake.SetActive(visible);
+    }
+
+    void PlaySound(AudioClip clip)
+    {
+        if (audioSource == null || clip == null) return;
+        float volume = AudioManager.Instance != null ? AudioManager.Instance.SfxVolume : 1f;   // player's sound setting
+        audioSource.PlayOneShot(clip, volume);
+    }
+
+    static float FlatDistance(Vector3 a, Vector3 b)
+    {
+        a.y = 0f;
+        b.y = 0f;
+        return Vector3.Distance(a, b);
+    }
+}
