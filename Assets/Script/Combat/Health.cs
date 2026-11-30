@@ -15,6 +15,7 @@ public class Health : MonoBehaviour, IDamageable
 
     public event Action<DamageInfo> Damaged;
     public event Action Died;
+    public event Action<float, float> Changed;   // current, max: after damage or heal
 
     void Awake()
     {
@@ -26,6 +27,7 @@ public class Health : MonoBehaviour, IDamageable
         if (!IsAlive || Invulnerable || info.amount < minDamage) return;
         Current = Mathf.Max(0f, Current - info.amount);
         Damaged?.Invoke(info);
+        Changed?.Invoke(Current, max);
         if (Current <= 0f) Died?.Invoke();
     }
 
@@ -33,5 +35,6 @@ public class Health : MonoBehaviour, IDamageable
     {
         if (!IsAlive) return;
         Current = Mathf.Min(max, Current + amount);
+        Changed?.Invoke(Current, max);
     }
 }
