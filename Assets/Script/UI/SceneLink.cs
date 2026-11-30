@@ -1,10 +1,14 @@
 using UnityEngine;
 using UnityEngine.UI;
 
+// Put on a UI Button: loads a scene, starts a new game, or quits.
 [RequireComponent(typeof(Button))]
 public class SceneLink : MonoBehaviour
 {
-    [Header("Target")]
+    public enum Mode { LoadScene, NewGame, Quit }
+
+    [Header("Action")]
+    [SerializeField] Mode mode = Mode.LoadScene;
     [SerializeField] string sceneName;
 
     void Awake()
@@ -14,6 +18,11 @@ public class SceneLink : MonoBehaviour
 
     void Go()
     {
-        GameManager.Instance.LoadScene(sceneName);
+        switch (mode)
+        {
+            case Mode.NewGame: GameManager.Instance.StartNewGame(sceneName); break;
+            case Mode.Quit: Application.Quit(); break;
+            default: GameManager.Instance.LoadScene(sceneName); break;
+        }
     }
 }
