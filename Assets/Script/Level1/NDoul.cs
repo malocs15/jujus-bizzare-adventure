@@ -2,8 +2,9 @@ using UnityEngine;
 
 // N'Doul (S2-M4): Geb's user, sitting in the open on a rock at the end of the second sand field.
 // It is not a fight: a single hit beats him (rush, charged punch or thrown stone).
-// When he falls: every Geb of the level vanishes, the player gains a level (parry at level 3)
-// and the checkpoint next to him is activated, in that order so the save keeps the new level.
+// When he falls: every Geb of the level vanishes with its wall of water (which blocks the way
+// to the oasis, so the boss is never reached without the parry), the player gains a level
+// (parry at level 3) and the checkpoint next to him is activated, in that order so the save keeps the new level.
 // If the player already has that level when the scene loads (Retry, Continue), he is already beaten.
 [RequireComponent(typeof(Health))]
 public class NDoul : MonoBehaviour
@@ -11,6 +12,7 @@ public class NDoul : MonoBehaviour
     [Header("On defeat")]
     public int levelGiven = 3;             // player level after beating him: parry
     public Checkpoint checkpoint;          // activated when he falls (activateOnTouch off)
+    public GameObject waterWall;           // Geb's wall of water blocking the way to the oasis: drops when he falls
     public Transform body;                 // tipped over when he falls
     public float fallTime = 0.6f;
 
@@ -54,6 +56,7 @@ public class NDoul : MonoBehaviour
         if (Defeated) return;
         Defeated = true;
         foreach (Geb geb in FindObjectsByType<Geb>(FindObjectsSortMode.None)) geb.Vanish();
+        if (waterWall != null) waterWall.SetActive(false);
         if (grantReward)
         {
             if (GameManager.Instance != null) GameManager.Instance.GrantLevel();
