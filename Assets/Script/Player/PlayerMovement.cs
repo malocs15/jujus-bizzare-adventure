@@ -116,19 +116,18 @@ public class PlayerMovement : MonoBehaviour
 
     // ---------- États ----------
 
-    private void TickLocomotion()
+        private void TickLocomotion()
     {
         Steer(sprintAction.IsPressed() ? runSpeed : walkSpeed);
 
         if (!IsGrounded)
         {
-            ChangeState(PlayerState.Jump); // tombe d'un rebord sans sauter
+            ChangeState(PlayerState.Jump); 
         }
         else if (jumpAction.WasPressedThisFrame())
         {
-            // Le Stand sorti porte le joueur : saut beaucoup plus haut
-            // TODO S1-J2 : ne l'autoriser qu'une fois la compétence débloquée (niveau 4, après PetShop)
-            float height = stand != null && stand.IsSummoned ? assistedJumpHeight : jumpHeight;
+            float height = stand != null && stand.IsSummoned && PlayerProgression.IsUnlocked(Skill.AssistedJump)
+                ? assistedJumpHeight : jumpHeight;
             verticalVelocity = Mathf.Sqrt(height * -2f * gravity);
             if (animator != null) animator.SetBool(jumpParameter, true);
             ChangeState(PlayerState.Jump);

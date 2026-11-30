@@ -42,6 +42,7 @@ public class GameManager : MonoBehaviour
         {
             case "Level1_Desert": return 2;
             case "Level2_Mansion": return 4;
+            case "Sandbox": return MaxLevel;
             default: return 1;
         }
     }

@@ -17,6 +17,9 @@ public class Hitbox : MonoBehaviour
     public AudioClip impactSound;
     [Range(0f, 1f)] public float impactVolume = 0.8f;
 
+    [Header("Parry")]
+    public bool parryNeedsSkill = false;   // set by StandCombat for the player only
+
     // Celui qui frappe : on ne se blesse pas soi-même, et il est la source des dégâts
     [HideInInspector] public GameObject owner;
 
@@ -47,6 +50,7 @@ public class Hitbox : MonoBehaviour
             IDeflectable deflectable = col.GetComponentInParent<IDeflectable>();
             if (deflectable != null)
             {
+                if (parryNeedsSkill && !PlayerProgression.IsUnlocked(Skill.Parry)) continue;
                 GameObject striker = owner != null ? owner : gameObject;
                 // Déjà renvoyé par nous lors d'un coup précédent du rush : pas de second impact
                 Projectile projectile = deflectable as Projectile;
