@@ -14,6 +14,9 @@ public class Projectile : MonoBehaviour, IDeflectable
     [Header("Dégâts")]
     public float damage = 20f;
 
+    [Header("Effects")]
+    public GameObject hitEffect;          // spawned where it breaks (ice shards for the icicles)
+
     [Header("Parade")]
     // 0 : simple réflexion sur la direction du coup ; 1 : droit sur celui qui l'avait tiré.
     // Entre les deux, on mélange les deux directions.
@@ -122,6 +125,23 @@ public class Projectile : MonoBehaviour, IDeflectable
                 // from a punch, and still find the shooter through Projectile.Owner
                 source = gameObject
             });
+        }
+        Break(point);
+    }
+
+    // Leaves its trail behind to fade out, then disappears
+    private void Break(Vector3 point)
+    {
+        if (hitEffect != null)
+        {
+            Quaternion facing = velocity.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(-velocity) : Quaternion.identity;
+            Instantiate(hitEffect, point, facing);
+        }
+        foreach (ParticleSystem trail in GetComponentsInChildren<ParticleSystem>())
+        {
+            trail.transform.SetParent(null, true);
+            trail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            Destroy(trail.gameObject, trail.main.startLifetime.constantMax);
         }
         Destroy(gameObject);
     }
