@@ -184,6 +184,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 666723515815950296, guid: 1dd2e53cbabf39e89b68364aa304ad68, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 67af783c36a47f1b2916d47cf3f39c55, type: 2}
     - target: {fileID: 4718176866581636600, guid: 1dd2e53cbabf39e89b68364aa304ad68, type: 3}
       propertyPath: m_Name
       value: Rock
@@ -476,6 +480,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Ground
       objectReference: {fileID: 0}
+    - target: {fileID: 8064460328231575330, guid: 964ad572695973093a20974cabe0e15a, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 55558058c558ecb85bb6358ee7fb5f6c, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -489,6 +497,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 540601471834191927, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 92341e9fe4f0dceb89d2ad85c71c55f2, type: 2}
     - target: {fileID: 3752130778614314045, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -533,6 +545,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Player
       objectReference: {fileID: 0}
+    - target: {fileID: 4962622313576714922, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 006201386aa34267bb26bccbf5fae335, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
