@@ -2,7 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// The duel of the Intro (S2-M8). Polnareff waits without his Stand and the screen invites
+// The duel of the Intro (S2-M8). After the story boards (S3-M4), Polnareff waits without his Stand and the screen invites
 // the player to summon Star Platinum and hit him. That first hit makes him summon
 // Silver Chariot, and the duel starts: a checkpoint is taken then, so a Retry resumes there.
 // Beating him gives level 2 (grab), then the desert is loaded.
@@ -13,6 +13,7 @@ public class DuelTutorial : MonoBehaviour
     [Header("References")]
     public Polnareff polnareff;
     public Checkpoint duelCheckpoint;          // activated when the duel starts (activateOnTouch off)
+    public CutscenePlayer introBoards;         // story boards played before the invitation (new game only)
 
     [Header("Screen")]
     public float bannerTime = 4f;              // real seconds
@@ -56,11 +57,13 @@ public class DuelTutorial : MonoBehaviour
         {
             polnareff.StartDuelNow();          // Retry: no second invitation
         }
+        else if (introBoards != null)
+        {
+            introBoards.Play(ShowInvite);      // the story first, then Polnareff's challenge
+        }
         else
         {
-            panel.SetActive(true);
-            instructionText.text = "Polnareff te provoque : frappe-le !";
-            if (HUD.Instance != null) HUD.Instance.SetObjective("Frappe Polnareff.");
+            ShowInvite();
         }
     }
 
@@ -92,6 +95,14 @@ public class DuelTutorial : MonoBehaviour
             exitTimer -= dt;
             if (exitTimer < 0f && GameManager.Instance != null) GameManager.Instance.LoadScene(nextScene);
         }
+    }
+
+    void ShowInvite()
+    {
+        if (phase != Phase.Invite) return;
+        panel.SetActive(true);
+        instructionText.text = "Polnareff te provoque : frappe-le !";
+        if (HUD.Instance != null) HUD.Instance.SetObjective("Frappe Polnareff.");
     }
 
     void OnStandSummoned()

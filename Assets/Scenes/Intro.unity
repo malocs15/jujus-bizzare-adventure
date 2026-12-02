@@ -1432,6 +1432,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DuelTutorial
   polnareff: {fileID: 6942006175096040206}
   duelCheckpoint: {fileID: 1340814486}
+  introBoards: {fileID: 1693887871}
   bannerTime: 4
   nextScene: Level1_Desert
   exitDelay: 4
@@ -1674,6 +1675,81 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1673636081}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1693887870
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1693887872}
+  - component: {fileID: 1693887871}
+  m_Layer: 0
+  m_Name: IntroBoards
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1693887871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1693887870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f77fb89910754dbc19b588d9eff0f362, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CutscenePlayer
+  boards:
+  - title: Japon, 1988
+    text: "Juju a dix-sept ans, le regard dur et la bagarre facile.\nDepuis quelques
+      semaines, une silhouette g\xE9ante se tient derri\xE8re lui. Elle frappe plus
+      vite que l'\u0153il.\nIl l'appelle son \xAB Stand \xBB."
+    image: {fileID: 0}
+    background: {r: 0.05, g: 0.05, b: 0.09, a: 1}
+  - title: "Le m\xEAme hiver"
+    text: "Un matin, sa m\xE8re s'effondre.\nUn Stand s'est \xE9veill\xE9 en elle
+      aussi, mais elle n'a pas la force de le contr\xF4ler.\nIl la consume, jour
+      apr\xE8s jour."
+    image: {fileID: 0}
+    background: {r: 0.09, g: 0.04, b: 0.07, a: 1}
+  - title: "Cent ans plus t\xF4t"
+    text: "Un vampire nomm\xE9 Bio a \xE9t\xE9 scell\xE9 au fond de la mer.\nIl vient
+      de se r\xE9veiller. Son sang \xE9veille les Stands de la famille de Juju\u2026\net
+      tue ceux qui ne savent pas s'en servir."
+    image: {fileID: 0}
+    background: {r: 0.08, g: 0.03, b: 0.03, a: 1}
+  - title: Cinquante jours
+    text: "Pour sauver sa m\xE8re, Juju doit vaincre Bio, cach\xE9 au Caire.\nLe
+      chemin passe par le d\xE9sert d'\xC9gypte, et Bio a envoy\xE9 ses tueurs \xE0
+      sa rencontre."
+    image: {fileID: 0}
+    background: {r: 0.09, g: 0.07, b: 0.03, a: 1}
+  - title: Le premier assassin
+    text: "Un \xE9p\xE9iste l'attend d\xE9j\xE0, s\xFBr de lui, la m\xE8che en l'air.\nPolnareff,
+      et son Stand \xE0 la rapi\xE8re : Silver Chariot.\nIl n'a jamais perdu un duel."
+    image: {fileID: 0}
+    background: {r: 0.05, g: 0.06, b: 0.1, a: 1}
+  fadeTime: 0.35
+--- !u!4 &1693887872
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1693887870}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1712253835
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -1859,3 +1935,4 @@ SceneRoots:
   - {fileID: 2144796643}
   - {fileID: 1340814488}
   - {fileID: 1588125306}
+  - {fileID: 1693887872}
