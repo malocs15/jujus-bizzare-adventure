@@ -29,6 +29,12 @@ public class Projectile : MonoBehaviour, IDeflectable
 
     private Vector3 velocity;
     private float age;
+    private ParticleSystem[] trails;      // child particle systems (the icicles' frost trail)
+
+    void Awake()
+    {
+        trails = GetComponentsInChildren<ParticleSystem>();
+    }
 
     public void Launch(Vector3 direction, GameObject owner)
     {
@@ -66,13 +72,14 @@ public class Projectile : MonoBehaviour, IDeflectable
 
     void Update()
     {
+        FreezeTrails(WorldTime.Scale);
         float dt = WorldTime.DeltaTime;
         if (dt <= 0f) return; // arrêt du temps : figé
 
         age += dt;
         if (age > lifetime)
         {
-            Destroy(gameObject);
+            Break(transform.position, false);
             return;
         }
 
@@ -126,22 +133,34 @@ public class Projectile : MonoBehaviour, IDeflectable
                 source = gameObject
             });
         }
-        Break(point);
+        Break(point, true);
     }
 
-    // Leaves its trail behind to fade out, then disappears
-    private void Break(Vector3 point)
+    // The trail particles follow the time stop like the projectile itself
+    private void FreezeTrails(float scale)
     {
-        if (hitEffect != null)
+        foreach (ParticleSystem trail in trails)
+        {
+            ParticleSystem.MainModule main = trail.main;
+            main.simulationSpeed = scale;
+        }
+    }
+
+    // Leaves its trail behind to fade out, then disappears (the hit effect only when it hits something)
+    private void Break(Vector3 point, bool hit)
+    {
+        if (hit && hitEffect != null)
         {
             Quaternion facing = velocity.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(-velocity) : Quaternion.identity;
             Instantiate(hitEffect, point, facing);
         }
-        foreach (ParticleSystem trail in GetComponentsInChildren<ParticleSystem>())
+        foreach (ParticleSystem trail in trails)
         {
             trail.transform.SetParent(null, true);
             trail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
-            Destroy(trail.gameObject, trail.main.startLifetime.constantMax);
+            ParticleSystem.MainModule main = trail.main;
+            main.simulationSpeed = 1f;             // detached: no longer frozen with the projectile
+            Destroy(trail.gameObject, 2f);         // longer than any trail particle's lifetime
         }
         Destroy(gameObject);
     }
