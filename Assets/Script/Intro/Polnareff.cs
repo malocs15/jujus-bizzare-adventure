@@ -1,19 +1,20 @@
 using System;
 using UnityEngine;
 
-// Polnareff (S2-M8): the tutorial duel of the Intro, fought against Silver Chariot's rapier.
-// Guided: the first third of the fight, driven by DuelTutorial in slow motion. He only loses
-// health when the lesson asks for it (GuidedFloor), and only lunges when the lesson says so.
-// Then the real duel: Circling (on guard: hits from the front are parried by the rapier),
+// Polnareff (S2-M8): the duel of the Intro, fought against Silver Chariot's rapier.
+// Waiting: stands there without his Stand, daring the player to hit him. The first hit is
+// parried by Silver Chariot appearing (Summoning), then the duel starts:
+// Circling (on guard: hits from the front are parried by the rapier),
 // Lunge (backs off, telegraphs in red, dashes through the player), Flurry (rapier storm when
 // the player is close), Stunned (open to every hit: after a dodged lunge or a flurry).
 // Dead: gives level 2 (grab).
 public class Polnareff : EnemyBase<Polnareff.PolnareffState>
 {
-    public enum PolnareffState { Guided, Circling, Lunge, Flurry, Stunned, Dead }
+    public enum PolnareffState { Waiting, Summoning, Circling, Lunge, Flurry, Stunned, Dead }
 
     [Header("Stand")]
     public SilverChariot chariot;
+    public float summonTime = 1.2f;           // Silver Chariot appears, then the duel starts
 
     [Header("Circling")]
     public float circleRadius = 5.5f;
@@ -26,7 +27,7 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     public float lungeMinDistance = 5.5f;     // backs off to this distance before lunging: time to react to the dash
     public float backstepSpeed = 5f;
     public float lungeWindup = 0.6f;          // the red telegraph
-    public float lungeLead = 0.1f;            // duel: aims where the player will be, this many seconds ahead (not in the lesson)
+    public float lungeLead = 0.1f;            // aims where the player will be, this many seconds ahead
     public float lungeSpeed = 16f;
     public float lungeOvershoot = 2.5f;       // dashes past the target
     public float lungeMaxDistance = 12f;
@@ -35,7 +36,6 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     public float bladeHeight = 1.3f;          // chest height
     public float jumpClearance = 0.7f;        // feet this far under the blade already clear it: the jump window is wide
     public float lungeDamage = 18f;
-    public float guidedLungeDamage = 6f;      // the lesson can be failed many times without dying
     public float lungeStun = 2.2f;            // open after a dodged lunge: time to turn and rush
 
     [Header("Flurry")]
@@ -57,11 +57,9 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     public string hitParameter = "Hit";
     public string deadParameter = "Dead";
 
-    public bool IsGuided { get; private set; } = true;
-    public float GuidedFloor { get; set; }    // guided mode: his health never drops below this
     public Health Health => health;
 
-    public event Action<bool> LungeFinished;  // true: dodged (the dash went past the player without touching him)
+    public event Action StandSummoned;        // Silver Chariot is out: the duel starts
     public event Action Defeated;
 
     enum LungePhase { Backstep, Windup, Dash }
@@ -85,7 +83,6 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     protected override void Awake()
     {
         base.Awake();
-        GuidedFloor = health.max;             // nothing hurts him before the first lesson that asks for it
         health.CanBeHurt = CanBeHurt;
         health.Damaged += OnDamaged;
         lockOn = GetComponent<LockOnTarget>();
@@ -103,6 +100,7 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
             playerHealth = movement.GetComponent<Health>();
             playerBody = movement.GetComponent<CharacterController>();
         }
+        if (chariot != null && State == PolnareffState.Waiting) chariot.gameObject.SetActive(false);   // not summoned yet
     }
 
     protected override void OnDestroy()
@@ -113,13 +111,14 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
 
     protected override void SetupStates()
     {
-        fsm.Add(PolnareffState.Guided, enter: EnterGuard, tick: TickGuided);
+        fsm.Add(PolnareffState.Waiting, enter: () => stateTimer = 0f, tick: () => steering.Brake());
+        fsm.Add(PolnareffState.Summoning, enter: EnterSummoning, tick: TickSummoning);
         fsm.Add(PolnareffState.Circling, enter: EnterCircling, tick: TickCircling);
         fsm.Add(PolnareffState.Lunge, enter: EnterLunge, tick: TickLunge);
         fsm.Add(PolnareffState.Flurry, enter: EnterFlurry, tick: TickFlurry);
         fsm.Add(PolnareffState.Stunned, enter: EnterStunned, tick: TickStunned);
         fsm.Add(PolnareffState.Dead, enter: EnterDead, tick: () => steering.Brake());
-        ChangeState(PolnareffState.Guided);
+        ChangeState(PolnareffState.Waiting);
     }
 
     protected override void Update()
@@ -135,27 +134,19 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
 
     // ---------- Called by DuelTutorial ----------
 
-    public void GuidedLunge()
+    // Retry after the duel started: Silver Chariot already out, the duel resumes at once
+    public void StartDuelNow()
     {
-        if (IsGuided && State == PolnareffState.Guided) ChangeState(PolnareffState.Lunge);
-    }
-
-    // End of the lessons: the real duel starts
-    public void BeginDuel()
-    {
-        if (State == PolnareffState.Dead) return;
-        IsGuided = false;
-        if (HUD.Instance != null) HUD.Instance.ShowBoss(health, bossName);
-        ChangeState(PolnareffState.Circling);
-    }
-
-    // Retry after the lessons: straight to the duel, with the health the lessons took
-    public void SkipGuided(float healthLeft)
-    {
-        GuidedFloor = healthLeft;
-        if (health.Current > healthLeft)
-            health.TakeDamage(new DamageInfo { amount = health.Current - healthLeft, point = transform.position, source = gameObject });
+        if (State != PolnareffState.Waiting) return;
+        if (chariot != null) chariot.Appear(true);
         BeginDuel();
+    }
+
+    void BeginDuel()
+    {
+        if (HUD.Instance != null) HUD.Instance.ShowBoss(health, bossName);
+        StandSummoned?.Invoke();
+        ChangeState(PolnareffState.Circling);
     }
 
     // ---------- Damage ----------
@@ -163,11 +154,16 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     bool CanBeHurt(DamageInfo info)
     {
         if (State == PolnareffState.Dead) return false;
-        if (IsGuided)
+        if (State == PolnareffState.Waiting)
         {
-            bool allowed = health.Current > GuidedFloor;
-            if (!allowed && info.source != gameObject) Parried();
-            return allowed;
+            ChangeState(PolnareffState.Summoning);   // the first hit makes him call his Stand, which parries it
+            Parried();
+            return false;
+        }
+        if (State == PolnareffState.Summoning)
+        {
+            Parried();
+            return false;
         }
         if (State == PolnareffState.Stunned) return true;
 
@@ -189,9 +185,6 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
 
     void OnDamaged(DamageInfo info)
     {
-        // A guided hit bigger than what the lesson allows: back to the lesson's floor
-        if (IsGuided && health.IsAlive && health.Current < GuidedFloor) health.Heal(GuidedFloor - health.Current);
-
         // The rush lands ~10 hits: one flinch every half second is enough
         if (animator != null && Time.time - lastHitAnimation > 0.5f && State != PolnareffState.Dead)
         {
@@ -213,9 +206,18 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
         SetPose(SilverChariot.Pose.Guard);
     }
 
-    void TickGuided()
+    void EnterSummoning()
     {
-        steering.Brake();                     // waits for the lesson
+        stateTimer = 0f;
+        if (chariot != null) chariot.Appear(false);
+        SetPose(SilverChariot.Pose.Guard);
+    }
+
+    void TickSummoning()
+    {
+        stateTimer += WorldTime.DeltaTime;
+        steering.Brake();
+        if (stateTimer >= summonTime) BeginDuel();
     }
 
     void EnterCircling()
@@ -278,7 +280,7 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
                 steering.Brake();
                 if (stateTimer < lungeWindup) break;
                 // Locks the direction: dodging means leaving that line
-                Vector3 aim = player.position + Flat(PlayerVelocity) * (IsGuided ? 0f : lungeLead);
+                Vector3 aim = player.position + Flat(PlayerVelocity) * lungeLead;
                 Vector3 line = Flat(aim - transform.position);
                 dashDirection = line.sqrMagnitude > 0.01f ? line.normalized : transform.forward;
                 dashLength = Mathf.Min(line.magnitude + lungeOvershoot, lungeMaxDistance);
@@ -304,7 +306,7 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
                 if (!lungeHit && LungeTouchesPlayer())
                 {
                     lungeHit = true;
-                    HurtPlayer(IsGuided ? guidedLungeDamage : lungeDamage, dashDirection);
+                    HurtPlayer(lungeDamage, dashDirection);
                 }
                 if (dashTravelled >= dashLength - 0.001f) EndLunge();
                 break;
@@ -316,10 +318,8 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
         // Only a dash that went past the player untouched is a dodge: one stopped short
         // (wall, too far) is neither a hit nor an opening
         bool dodged = !lungeHit && dashTravelled >= dashTargetDistance;
-        LungeFinished?.Invoke(dodged);
-        if (State != PolnareffState.Lunge) return;    // a listener already moved him on
-        if (dodged) Stun(IsGuided ? Mathf.Infinity : lungeStun);   // guided: open until the counter lesson ends
-        else ChangeState(IsGuided ? PolnareffState.Guided : PolnareffState.Circling);
+        if (dodged) Stun(lungeStun);
+        else ChangeState(PolnareffState.Circling);
     }
 
     void EnterFlurry()
@@ -371,12 +371,11 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     {
         stateTimer += WorldTime.DeltaTime;
         steering.Brake();
-        if (stateTimer >= stunTime) ChangeState(IsGuided ? PolnareffState.Guided : PolnareffState.Circling);
+        if (stateTimer >= stunTime) ChangeState(PolnareffState.Circling);
     }
 
     void EnterDead()
     {
-        IsGuided = false;
         if (HUD.Instance != null) HUD.Instance.HideBoss();
         if (lockOn != null) lockOn.enabled = false;
         foreach (Collider c in GetComponentsInChildren<Collider>()) c.enabled = false;
@@ -413,8 +412,6 @@ public class Polnareff : EnemyBase<Polnareff.PolnareffState>
     void HurtPlayer(float amount, Vector3 direction)
     {
         if (playerHealth == null) return;
-        if (IsGuided) amount = Mathf.Min(amount, playerHealth.Current - 1f);   // the lessons never kill
-        if (amount <= 0f) return;
         playerHealth.TakeDamage(new DamageInfo
         {
             amount = amount,

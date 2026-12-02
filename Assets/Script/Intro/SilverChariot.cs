@@ -18,6 +18,7 @@ public class SilverChariot : MonoBehaviour
     public float followSpeed = 14f;
     public float hoverAmplitude = 0.08f;
     public float hoverFrequency = 2.2f;
+    public float appearTime = 0.5f;         // grows out of Polnareff when summoned
 
     [Header("Rapier")]
     public float bladeLength = 1.3f;
@@ -41,6 +42,7 @@ public class SilverChariot : MonoBehaviour
     float poseTime;
     float extension;                        // 0 = rapier at rest, 1 = fully extended
     float parryFlash;
+    float appearTimer = float.MaxValue;     // already there unless Appear is called
 
     void Awake()
     {
@@ -67,10 +69,23 @@ public class SilverChariot : MonoBehaviour
         if (pose == Pose.Gone) gameObject.SetActive(false);
     }
 
+    // Summoned by Polnareff: emerges from him and grows to full size (instant: already out)
+    public void Appear(bool instant)
+    {
+        gameObject.SetActive(true);
+        appearTimer = instant ? appearTime : 0f;
+        if (!instant)
+        {
+            transform.localScale = Vector3.zero;                    // no full-size frame before LateUpdate
+            if (owner != null) transform.SetPositionAndRotation(owner.position, owner.rotation);
+        }
+        parryFlash = 0.4f;
+    }
+
     // A hit bounced off the rapier
     public void Parry()
     {
-        parryFlash = 0.25f;
+        parryFlash = Mathf.Max(parryFlash, 0.25f);
         extension = 0.6f;                   // quick jab forward: the block
     }
 
@@ -80,6 +95,11 @@ public class SilverChariot : MonoBehaviour
         float dt = WorldTime.DeltaTime;
         poseTime += dt;
         parryFlash = Mathf.Max(0f, parryFlash - dt);
+        if (appearTimer < appearTime)
+        {
+            appearTimer += dt;
+            transform.localScale = Vector3.one * Mathf.SmoothStep(0f, 1f, appearTimer / appearTime);
+        }
 
         // Body: floats at Polnareff's side, in front of him when it attacks
         bool attacking = Current == Pose.Thrust || Current == Pose.Flurry;

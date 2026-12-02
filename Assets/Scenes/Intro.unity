@@ -1432,12 +1432,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DuelTutorial
   polnareff: {fileID: 6942006175096040206}
   duelCheckpoint: {fileID: 1340814486}
-  slowScale: 0.35
-  rampTime: 0.8
-  introTime: 3
-  praiseTime: 1.2
-  lungeDelay: 1.5
-  moveDistance: 2.5
+  bannerTime: 4
   nextScene: Level1_Desert
   exitDelay: 4
 --- !u!4 &1588125306
