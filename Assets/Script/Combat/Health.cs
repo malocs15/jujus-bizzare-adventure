@@ -13,6 +13,9 @@ public class Health : MonoBehaviour, IDamageable
     // Vrai pendant une invulnérabilité (joueur juste touché…) : TakeDamage n'a aucun effet
     public bool Invulnerable { get; set; }
 
+    // Optional: return false to ignore a hit (e.g. a boss that can only be hurt in some states)
+    public Func<DamageInfo, bool> CanBeHurt;
+
     public event Action<DamageInfo> Damaged;
     public event Action Died;
     public event Action<float, float> Changed;   // current, max: after damage or heal
@@ -25,6 +28,7 @@ public class Health : MonoBehaviour, IDamageable
     public void TakeDamage(DamageInfo info)
     {
         if (!IsAlive || Invulnerable || info.amount < minDamage) return;
+        if (CanBeHurt != null && !CanBeHurt(info)) return;
         Current = Mathf.Max(0f, Current - info.amount);
         Damaged?.Invoke(info);
         Changed?.Invoke(Current, max);

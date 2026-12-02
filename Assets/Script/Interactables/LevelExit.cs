@@ -5,7 +5,7 @@ using UnityEngine;
 public class LevelExit : MonoBehaviour
 {
     public string nextScene = "Level2_Mansion";
-    public bool locked = false; // TODO S2-M6 : verrouillée tant que PetShop n'est pas vaincu
+    public bool locked = false; // the desert exit is locked by PetShop until it is beaten
 
     void Awake()
     {
