@@ -25,6 +25,9 @@ public class Geb : EnemyBase<Geb.GebState>
     public float edgeMargin = 8f;              // while roaming, turns back this far from the field's edge
     public float trackSpeed = 8.5f;            // well above the player's run (5 m/s): running away does not work
     public float strikeStartDistance = 1.2f;   // starts the warning this close to the noise
+    public float stuckTime = 1f;               // a rock island in the way and no closer to the noise for this long:
+                                               // Geb gives up the detour and strikes where it is
+    public float stuckProgress = 0.5f;         // getting this much closer counts as progress
 
     [Header("Strike")]
     public float warningTime = 0.6f;           // rumble before the claw comes out
@@ -46,6 +49,8 @@ public class Geb : EnemyBase<Geb.GebState>
     float targetAge;
     bool hasTarget;
     float stateTimer;
+    float stuckTimer;
+    float closestDistance;     // closest Geb has been to the current target
     PlayerNoise playerNoise;
     Health playerHealth;
 
@@ -125,6 +130,11 @@ public class Geb : EnemyBase<Geb.GebState>
         // Once the rumble has started, Geb is committed: only the noise it is striking can move it
         if (State == GebState.Striking && !sameSpot) return;
 
+        if (!sameSpot)                                     // a new place: progress is measured again
+        {
+            closestDistance = float.MaxValue;
+            stuckTimer = 0f;
+        }
         target = sandPoint;
         targetLoudness = loudness;
         targetAge = 0f;
@@ -209,6 +219,8 @@ public class Geb : EnemyBase<Geb.GebState>
 
     void EnterTracking()
     {
+        stuckTimer = 0f;
+        closestDistance = float.MaxValue;
         SetWake(true);
     }
 
@@ -224,7 +236,21 @@ public class Geb : EnemyBase<Geb.GebState>
 
         steering.maxSpeed = trackSpeed;
         steering.Seek(target);
-        if (FlatDistance(transform.position, target) < strikeStartDistance) ChangeState(GebState.Striking);
+
+        // A rock island between Geb and the noise can stop it, or make it circle around the rock
+        // (avoidance and seek cancel out). If it gets no closer, it gives up and strikes there:
+        // a stone landing behind a rock still diverts it. A player moving keeps the target moving,
+        // so progress is measured against where the noise is now.
+        float distance = FlatDistance(transform.position, target);
+        if (distance < closestDistance - stuckProgress)
+        {
+            closestDistance = distance;
+            stuckTimer = 0f;
+        }
+        else if (RockInTheWay()) stuckTimer += dt;
+        else stuckTimer = 0f;                  // open sand: just a detour, keep chasing
+
+        if (distance < strikeStartDistance || stuckTimer > stuckTime) ChangeState(GebState.Striking);
     }
 
     void EnterStriking()
@@ -289,6 +315,18 @@ public class Geb : EnemyBase<Geb.GebState>
     }
 
     // ---------- Helpers ----------
+
+    // Is a rock (or anything solid) between Geb and its target? The line stops 1 m short of the
+    // target, so a stone lying on the noise or the player standing there does not count.
+    bool RockInTheWay()
+    {
+        Vector3 from = transform.position + Vector3.up * 0.3f;   // just above the sand: low rocks count too
+        Vector3 to = target + Vector3.up * 0.3f;
+        Vector3 line = to - from;
+        if (line.magnitude <= 1f) return false;
+        to -= line.normalized * 1f;
+        return Physics.Linecast(from, to, steering.obstacleLayers, QueryTriggerInteraction.Ignore);
+    }
 
     // Geb never leaves its sand field, and stays at the sand surface
     void StayInTerritory()
