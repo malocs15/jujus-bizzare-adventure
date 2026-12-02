@@ -4,7 +4,10 @@
 // - Textured: _BaseMap is multiplied by _BaseColor (the grid wants fully textured objects).
 // - Thin rim light on the lit side, optional emission.
 // - Ink outline: second pass drawing the back faces pushed out along the normals.
-// Receives and casts URP shadows, works with additional lights (Forward and Forward+).
+// Receives and casts URP shadows, works with additional lights (Forward and Forward+), light
+// layers, light cookies and SSAO.
+// Keep Depth Priming off in the renderer: with it, URP draws SRPDefaultUnlit passes with
+// ZTest Equal and the outline would disappear.
 Shader "JuJu/Toon"
 {
     Properties
@@ -67,8 +70,11 @@ Shader "JuJu/Toon"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _SCREEN_SPACE_OCCLUSION
+            #pragma multi_compile_fragment _ _LIGHT_LAYERS
+            #pragma multi_compile_fragment _ _LIGHT_COOKIES
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
@@ -108,14 +114,22 @@ Shader "JuJu/Toon"
                 return output;
             }
 
-            // 0..1 light amount -> _Bands flat steps, with slightly soft edges
+            // 0..1 light amount -> _Bands flat tones (0 = full shadow tint, 1 = fully lit), soft edges
             half Cel(half amount)
             {
                 half bands = max(1.0h, round(_Bands));
                 half scaled = saturate(amount) * bands;
-                half step = floor(scaled);
-                half edge = smoothstep(0.5h - _BandSoftness, 0.5h + _BandSoftness, frac(scaled));
-                return saturate((step + edge) / bands);
+                half level = floor(scaled) + smoothstep(1.0h - _BandSoftness, 1.0h, frac(scaled));
+                return saturate(level / max(bands - 1.0h, 1.0h));
+            }
+
+            bool LightsThisMesh(Light light)
+            {
+                #if defined(_LIGHT_LAYERS)
+                return IsMatchingLightLayer(light.layerMask, GetMeshRenderingLayer());
+                #else
+                return true;
+                #endif
             }
 
             half3 ShadeLight(Light light, half3 normalWS)
@@ -132,9 +146,14 @@ Shader "JuJu/Toon"
                 half3 viewWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
-                Light mainLight = GetMainLight(shadowCoord);
-                half3 light = ShadeLight(mainLight, normalWS);
-                half mainAmount = Cel(saturate(dot(normalWS, mainLight.direction)) * mainLight.shadowAttenuation);
+                Light mainLight = GetMainLight(shadowCoord, input.positionWS, half4(1, 1, 1, 1));   // applies the cookie
+                half3 light = 0;
+                half mainAmount = 0;
+                if (LightsThisMesh(mainLight))
+                {
+                    light = ShadeLight(mainLight, normalWS);
+                    mainAmount = Cel(saturate(dot(normalWS, mainLight.direction)) * mainLight.shadowAttenuation);
+                }
 
                 // Additional lights (torches, Stand aura...): same bands, no shadow tint below them
                 InputData inputData = (InputData)0;
@@ -147,16 +166,23 @@ Shader "JuJu/Toon"
                 for (uint lightIndex = 0; lightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); lightIndex++)
                 {
                     Light extra = GetAdditionalLight(lightIndex, input.positionWS, half4(1, 1, 1, 1));
-                    light += extra.color * Cel(saturate(dot(normalWS, extra.direction)) * extra.distanceAttenuation * extra.shadowAttenuation);
+                    if (LightsThisMesh(extra))
+                        light += extra.color * Cel(saturate(dot(normalWS, extra.direction)) * extra.distanceAttenuation * extra.shadowAttenuation);
                 }
                 #endif
                 LIGHT_LOOP_BEGIN(lightCount)
                     Light extra = GetAdditionalLight(lightIndex, input.positionWS, half4(1, 1, 1, 1));
-                    light += extra.color * Cel(saturate(dot(normalWS, extra.direction)) * extra.distanceAttenuation * extra.shadowAttenuation);
+                    if (LightsThisMesh(extra))
+                        light += extra.color * Cel(saturate(dot(normalWS, extra.direction)) * extra.distanceAttenuation * extra.shadowAttenuation);
                 LIGHT_LOOP_END
                 #endif
 
                 half3 ambient = SampleSH(normalWS) * _AmbientStrength;
+                #if defined(_SCREEN_SPACE_OCCLUSION)
+                AmbientOcclusionFactor occlusion = GetScreenSpaceAmbientOcclusion(inputData.normalizedScreenSpaceUV);
+                ambient *= occlusion.indirectAmbientOcclusion;
+                light *= occlusion.directAmbientOcclusion;
+                #endif
                 half3 color = albedo.rgb * (light + ambient);
 
                 // Rim: a thin bright edge, only where the main light reaches
@@ -252,12 +278,7 @@ Shader "JuJu/Toon"
                 float3 lightDirection = _LightDirection;
                 #endif
                 float4 positionCS = TransformWorldToHClip(ApplyShadowBias(positionWS, normalWS, lightDirection));
-                #if UNITY_REVERSED_Z
-                positionCS.z = min(positionCS.z, UNITY_NEAR_CLIP_VALUE);
-                #else
-                positionCS.z = max(positionCS.z, UNITY_NEAR_CLIP_VALUE);
-                #endif
-                return positionCS;
+                return ApplyShadowClamping(positionCS);   // only clamps for directional lights
             }
 
             half4 Frag() : SV_Target { return 0; }
@@ -289,7 +310,7 @@ Shader "JuJu/Toon"
                 return TransformObjectToHClip(input.positionOS.xyz);
             }
 
-            half Frag() : SV_Target { return 0; }
+            half Frag(float4 positionCS : SV_POSITION) : SV_Target { return positionCS.z; }
             ENDHLSL
         }
 
