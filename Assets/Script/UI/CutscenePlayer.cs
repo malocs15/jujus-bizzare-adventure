@@ -31,9 +31,13 @@ public class CutscenePlayer : MonoBehaviour
     Image backgroundImage, illustration;
     TMP_Text titleText, bodyText, counterText;
     Behaviour[] frozen;                       // player and camera scripts switched off meanwhile
+    bool unfreezePending;                     // boards closed: give control back on the next frame
+    int closedFrame;
+    bool menuWasOpen;
 
     public void Play(Action finished)
     {
+        if (IsPlaying || unfreezePending) return;     // already showing: one set of boards at a time
         onFinished = finished;
         if (boards == null || boards.Length == 0)
         {
@@ -49,11 +53,21 @@ public class CutscenePlayer : MonoBehaviour
 
     void Update()
     {
-        if (!IsPlaying || GameplayMenus.IsOpen) return;
+        if (unfreezePending && Time.frameCount > closedFrame) GiveControlBack();
+
+        // Not while a menu is open, nor on the frame it closes (its key must not also turn a board)
+        bool menuOpen = GameplayMenus.IsOpen;
+        bool skipFrame = menuOpen || menuWasOpen;
+        menuWasOpen = menuOpen;
+        if (!IsPlaying || skipFrame) return;
 
         fade = Mathf.MoveTowards(fade, 1f, Time.unscaledDeltaTime / Mathf.Max(0.01f, fadeTime));
         group.alpha = index == 0 ? fade : 1f;                     // the first board fades in from the game
         bodyText.alpha = titleText.alpha = fade;
+
+        // Behind the scene fade-in, keys would turn boards nobody has seen yet
+        SceneFlow flow = GameManager.Instance != null ? GameManager.Instance.GetComponent<SceneFlow>() : null;
+        if (flow != null && flow.IsLoading) return;
 
         Keyboard keyboard = Keyboard.current;
         Mouse mouse = Mouse.current;
@@ -92,17 +106,29 @@ public class CutscenePlayer : MonoBehaviour
     {
         IsPlaying = false;
         if (group != null) group.gameObject.SetActive(false);
-        StartCoroutine(UnfreezeNextFrame());
+        // One frame later: the key that closed the boards must not also make the player jump or punch
+        unfreezePending = true;
+        closedFrame = Time.frameCount;
     }
 
-    // One frame later: the key that closed the boards must not also make the player jump or punch
-    System.Collections.IEnumerator UnfreezeNextFrame()
+    void GiveControlBack()
     {
-        yield return null;
+        unfreezePending = false;
         Freeze(false);
+        // Switching the camera off unlocked the cursor (ThirdPersonCamera.OnDisable): lock it again
+        if (!GameplayMenus.IsOpen)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
         Action finished = onFinished;
         onFinished = null;
         finished?.Invoke();
+    }
+
+    void OnDisable()
+    {
+        if (unfreezePending) GiveControlBack();   // never leave the player frozen
     }
 
     // The player must not walk, summon or punch behind the boards
