@@ -4905,6 +4905,7 @@ GameObject:
   - component: {fileID: 1414874771741790917}
   - component: {fileID: 6880266637924086914}
   - component: {fileID: 6296975424803859226}
+  - component: {fileID: 4090879266647062209}
   m_Layer: 0
   m_Name: IceShatter
   m_TagString: Untagged
@@ -9789,3 +9790,22 @@ ParticleSystemRenderer:
   m_MeshWeighting1: 1
   m_MeshWeighting2: 1
   m_MeshWeighting3: 1
+--- !u!114 &4090879266647062209
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8956831503472423755}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7e5de3a09011c64faa361b9255789374, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RandomSound
+  clips:
+  - {fileID: 8300000, guid: 020f1ecf8af849a33b8e14627e6c1f78, type: 3}
+  - {fileID: 8300000, guid: 9c64264722e651ae3a50a33cd9525fac, type: 3}
+  - {fileID: 8300000, guid: 40667cca0c962ede28c74eefe077e5d9, type: 3}
+  volume: 0.6
+  pitchRange: {x: 0.9, y: 1.15}
+  spatial: 0.8

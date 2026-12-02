@@ -27,9 +27,7 @@ public class SandFootDust : MonoBehaviour
         if (checkTimer <= 0f)
         {
             checkTimer = 0.15f;
-            onSand = Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, out RaycastHit hit, 0.8f,
-                                     groundLayers, QueryTriggerInteraction.Ignore)
-                     && hit.collider.GetComponentInParent<SandSurface>() != null;
+            onSand = SandSurface.Under(transform.position, groundLayers);
         }
 
         ParticleSystem.EmissionModule emission = dust.emission;

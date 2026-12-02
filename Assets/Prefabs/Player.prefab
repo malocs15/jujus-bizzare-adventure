@@ -4856,6 +4856,7 @@ GameObject:
   - component: {fileID: 5921268058502612813}
   - component: {fileID: 3557620713831155724}
   - component: {fileID: 7340377947977434406}
+  - component: {fileID: 9050233152920319831}
   m_Layer: 0
   m_Name: Juju
   m_TagString: Player
@@ -5108,6 +5109,36 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelUpEffect
   effect: {fileID: 6230717552010157300, guid: cb0a317172b39cc9b8bf6b421e44980c, type: 3}
+--- !u!114 &9050233152920319831
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1106365042147568441}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8b3f45bb289542f2fb5cc2d80e8f4a60, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerFootsteps
+  sandSteps:
+  - {fileID: 8300000, guid: 05dc7a4dfc1b0509c98ebc35e0dea69a, type: 3}
+  - {fileID: 8300000, guid: e387d4341576686559ee10a564a7df4a, type: 3}
+  - {fileID: 8300000, guid: f6a695c8a582089e9b600acb12470c3f, type: 3}
+  - {fileID: 8300000, guid: 4227d84b71e57ac54be0e80e8bf0f101, type: 3}
+  - {fileID: 8300000, guid: dc34cdfc7cbede9a0a9a48937e30e01d, type: 3}
+  hardSteps:
+  - {fileID: 8300000, guid: e9f08369c74ffe972ac47613b573c2e9, type: 3}
+  - {fileID: 8300000, guid: fff9e38c09ed47ec0ad9975cb3cf01a3, type: 3}
+  - {fileID: 8300000, guid: 1ed5de602f3850e6f838c97636a50dad, type: 3}
+  - {fileID: 8300000, guid: d861eb6bbb906e4f39c65e77e832ebf2, type: 3}
+  - {fileID: 8300000, guid: a8252f96ed52d9daa834641ff3caa3f2, type: 3}
+  volume: 0.35
+  walkStride: 0.75
+  runStride: 1.4
+  groundLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &4241318858363938871
 GameObject:
   m_ObjectHideFlags: 0
