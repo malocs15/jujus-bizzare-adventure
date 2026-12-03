@@ -37,9 +37,9 @@ public class Geb : EnemyBase<Geb.GebState>
     public float recoverTime = 1f;
 
     [Header("Feedback")]
-    public GameObject wake;                    // sand mound and dust shown while it moves towards a noise
+    public GameObject wake;                    // sand thrown up while it moves towards a noise (particles only)
     public ParticleSystem eruption;            // sand burst when it strikes
-    public Transform claw;                     // spikes popping out of the sand
+    public Transform claw;                     // the water hand bursting out of the sand (WaterClaw)
     public AudioSource audioSource;
     public AudioClip rumbleSound;
     public AudioClip strikeSound;
@@ -53,6 +53,9 @@ public class Geb : EnemyBase<Geb.GebState>
     float closestDistance;     // closest Geb has been to the current target
     PlayerNoise playerNoise;
     Health playerHealth;
+    WaterClaw waterClaw;
+    ParticleSystem[] particles;
+    ParticleSystem[] wakeParticles;
 
     protected override void Start()
     {
@@ -63,7 +66,8 @@ public class Geb : EnemyBase<Geb.GebState>
             playerNoise = player.GetComponent<PlayerNoise>();
             playerHealth = player.GetComponent<Health>();
         }
-        if (claw != null) claw.localScale = new Vector3(1f, 0f, 1f);
+        if (claw != null) waterClaw = claw.GetComponent<WaterClaw>();
+        SetWake(State != GebState.Listening && State != GebState.Recovering);   // no sand thrown before it hears anything
     }
 
     void OnEnable() { NoiseSystem.NoiseEmitted += OnNoise; }
@@ -82,15 +86,16 @@ public class Geb : EnemyBase<Geb.GebState>
     {
         base.Update();
         if (WorldTime.DeltaTime > 0f) StayInTerritory();
-        AnimateClaw();
         FollowWorldTime();
     }
 
     // Geb's dust, eruption and rumble freeze with the time stop like the rest of the world
     void FollowWorldTime()
     {
-        foreach (ParticleSystem ps in GetComponentsInChildren<ParticleSystem>())
+        if (particles == null) particles = GetComponentsInChildren<ParticleSystem>(true);
+        foreach (ParticleSystem ps in particles)
         {
+            if (ps == null) continue;
             ParticleSystem.MainModule main = ps.main;
             main.simulationSpeed = WorldTime.Scale;
         }
@@ -277,7 +282,9 @@ public class Geb : EnemyBase<Geb.GebState>
     {
         if (eruption != null) eruption.Play();
         PlaySound(strikeSound);
-        clawTimer = 0f;
+        // The hand reaches for the player when it is close, else towards the noise it answered
+        bool playerClose = player != null && FlatDistance(player.position, transform.position) <= strikeRadius;
+        if (waterClaw != null) waterClaw.Strike(playerClose ? player.position : target);
 
         // Only a player standing on the sand above Geb is hit: rock is safe
         if (player != null && playerHealth != null && playerHealth.IsAlive
@@ -325,8 +332,16 @@ public class Geb : EnemyBase<Geb.GebState>
         Vector3 line = to - from;
         if (line.magnitude <= 1f) return false;
         to -= line.normalized * 1f;
-        return Physics.Linecast(from, to, steering.obstacleLayers, QueryTriggerInteraction.Ignore);
+        // The sand itself (a dune bump on the way) is not a rock: Geb swims through it
+        line = to - from;
+        int count = Physics.RaycastNonAlloc(from, line.normalized, rockHits, line.magnitude,
+                                            steering.obstacleLayers, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < count; i++)
+            if (rockHits[i].collider.GetComponentInParent<SandSurface>() == null) return true;
+        return false;
     }
+
+    static readonly RaycastHit[] rockHits = new RaycastHit[8];
 
     // Geb never leaves its sand field, and stays at the sand surface
     void StayInTerritory()
@@ -339,19 +354,20 @@ public class Geb : EnemyBase<Geb.GebState>
         transform.position = clamped;
     }
 
-    // The claw pops out quickly, then sinks back (follows WorldTime: frozen by the time stop)
-    float clawTimer = 99f;
-    void AnimateClaw()
-    {
-        if (claw == null) return;
-        clawTimer += WorldTime.DeltaTime;
-        float t = clawTimer < 0.15f ? clawTimer / 0.15f : 1f - Mathf.Clamp01((clawTimer - 0.6f) / 0.5f);
-        claw.localScale = new Vector3(1f, Mathf.Clamp01(t), 1f);
-    }
-
+    // The wake stops throwing sand but lets what is in the air fall back (no popping out)
     void SetWake(bool visible)
     {
-        if (wake != null) wake.SetActive(visible);
+        if (wake == null) return;
+        if (wakeParticles == null) wakeParticles = wake.GetComponentsInChildren<ParticleSystem>(true);
+        if (visible)
+        {
+            wake.SetActive(true);
+            foreach (ParticleSystem ps in wakeParticles) if (!ps.isEmitting) ps.Play();
+        }
+        else
+        {
+            foreach (ParticleSystem ps in wakeParticles) ps.Stop(false, ParticleSystemStopBehavior.StopEmitting);
+        }
     }
 
     void PlaySound(AudioClip clip)
