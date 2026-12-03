@@ -25,7 +25,7 @@ public class Geb : EnemyBase<Geb.GebState>
     [Header("Movement")]
     public float wanderSpeed = 2f;
     public float edgeMargin = 8f;              // while roaming, turns back this far from the field's edge
-    public float trackSpeed = 8.5f;            // well above the player's run (5 m/s): running away does not work
+    public float trackSpeed = 12f;             // far above the player's run (5 m/s): running across the field does not work
     public float strikeStartDistance = 1.2f;   // starts the warning this close to the noise
     public float stuckTime = 1f;               // a rock island in the way and no closer to the noise for this long:
                                                // Geb gives up the detour and strikes where it is
@@ -33,15 +33,15 @@ public class Geb : EnemyBase<Geb.GebState>
 
     [Header("Strike")]
     public float warningTime = 0.6f;           // rumble before the claw comes out
-    public float warningSpeedFactor = 0.8f;    // keeps following the noise during the rumble
-    public float strikeRadius = 2.6f;          // the hand closes over this much sand
+    public float warningSpeedFactor = 0.85f;   // keeps following the noise during the rumble
+    public float strikeRadius = 2.3f;          // the hand closes over this much sand
     public float strikeDamage = 50f;           // two strikes kill: running on the sand is deadly
     public float recoverTime = 1f;
 
     [Header("Vibrations")]
     public float lockDistance = 1.5f;          // a noise this close to the player comes from his own steps
     public float maxLead = 0.5f;               // aims up to this many seconds ahead of a moving player
-    public float lockedAgility = 45f;          // steering force while it hunts: turns as tight as the player
+    public float lockedAgility = 45f;          // steering force while it hunts (room for avoidance at full speed)
     public float lockedStrikeDistance = 3f;    // starts the rumble this close to a player it feels walking
     public float silentStrikeRadius = 1.2f;    // a player standing still is only caught right above the claw
 
@@ -340,8 +340,10 @@ public class Geb : EnemyBase<Geb.GebState>
 
         // During the rumble Geb keeps following the noise: running away on the sand is not enough
         FollowVibrations(warningTime - stateTimer, true);
-        steering.maxSpeed = trackSpeed * warningSpeedFactor;
-        if (FlatDistance(transform.position, target) > 0.3f) steering.Seek(target);
+        // Slows down on arrival: at full speed it would overshoot a still target (stone, frozen player)
+        float distance = FlatDistance(transform.position, target);
+        steering.maxSpeed = Mathf.Min(trackSpeed * warningSpeedFactor, distance / Mathf.Max(warningTime - stateTimer, 0.05f) + 1f);
+        if (distance > 0.3f) steering.Seek(target);
         else steering.Brake();
 
         if (stateTimer >= warningTime) Strike();
