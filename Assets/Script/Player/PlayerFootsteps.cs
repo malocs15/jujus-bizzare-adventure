@@ -10,6 +10,7 @@ public class PlayerFootsteps : MonoBehaviour
     [Range(0f, 1f)] public float volume = 0.35f;
     public float walkStride = 0.75f;          // metres between two steps when walking
     public float runStride = 1.4f;
+    public float minAirTime = 0.25f;          // shorter hops (slopes, small ledges) make no landing sound
     public LayerMask groundLayers = ~0;
 
     PlayerMovement movement;
@@ -18,6 +19,7 @@ public class PlayerFootsteps : MonoBehaviour
     float checkTimer;
     bool onSand;
     bool wasGrounded = true;
+    float airTime;
     int lastIndex = -1;
 
     void Awake()
@@ -37,15 +39,24 @@ public class PlayerFootsteps : MonoBehaviour
             onSand = SandSurface.Under(transform.position, groundLayers);
         }
 
+        if (Time.deltaTime <= 0f) return;         // paused or game over
         bool grounded = movement.IsGrounded;
-        if (grounded && !wasGrounded) Step(1.2f);   // landing: a bit louder
+        if (!grounded) airTime += Time.deltaTime;
+        else if (!wasGrounded)
+        {
+            // Landing: the surface is checked now (the last check may have been too high), a bit louder
+            onSand = SandSurface.Under(transform.position, groundLayers);
+            checkTimer = 0.15f;
+            if (airTime >= minAirTime && movement.State != PlayerState.Dead) Step(1.2f);
+            airTime = 0f;
+        }
         wasGrounded = grounded;
 
         bool walking = grounded && (movement.State == PlayerState.Locomotion || movement.State == PlayerState.Rush
                                     || movement.State == PlayerState.Grab);
         if (!walking || movement.CurrentSpeed < 0.3f)
         {
-            travelled = 0f;
+            travelled = walkStride * 0.5f;    // the first step comes half a stride after starting
             return;
         }
 
