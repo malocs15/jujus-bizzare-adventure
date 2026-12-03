@@ -38,7 +38,7 @@ Material:
     - _GlitterDensity: 9
     - _GlitterStrength: 1.2
     - _RippleFade: 45
-    - _RippleStrength: 0.38
+    - _RippleStrength: 0.24
     - _RippleWavelength: 0.45
     - _RockMapSize: 5
     - _SandMapSize: 9

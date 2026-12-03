@@ -3,7 +3,9 @@ using UnityEngine;
 // Geb (S2-M2): N'Doul's water Stand, hunting under the sand of one sand field.
 // It cannot be hurt: it disappears when N'Doul is hit (S2-M4 calls Vanish).
 // Listening: roams under the sand and listens to NoiseSystem.
-// Tracking: swims to the last noise it heard, with a visible wake.
+// Tracking: swims to the last noise it heard, with a visible wake. When the noise is the
+//   player's steps, it feels them through the sand and aims where the player is going: running
+//   circles around it does not work. Stopping dead when it rumbles leaves it striking ahead.
 // Striking: rumbles as a warning while still following the noise, then strikes from below.
 // Recovering: short pause, then back to listening.
 // Only the sand is dangerous: a player standing on rock is never hit.
@@ -32,9 +34,21 @@ public class Geb : EnemyBase<Geb.GebState>
     [Header("Strike")]
     public float warningTime = 0.6f;           // rumble before the claw comes out
     public float warningSpeedFactor = 0.8f;    // keeps following the noise during the rumble
-    public float strikeRadius = 2.3f;          // Geb lands a little behind a running player
+    public float strikeRadius = 2.6f;          // the hand closes over this much sand
     public float strikeDamage = 50f;           // two strikes kill: running on the sand is deadly
     public float recoverTime = 1f;
+
+    [Header("Vibrations")]
+    public float lockDistance = 1.5f;          // a noise this close to the player comes from his own steps
+    public float maxLead = 0.5f;               // aims up to this many seconds ahead of a moving player
+    public float lockedAgility = 45f;          // steering force while it hunts: turns as tight as the player
+    public float lockedStrikeDistance = 3f;    // starts the rumble this close to a player it feels walking
+    public float silentStrikeRadius = 1.2f;    // a player standing still is only caught right above the claw
+
+    [Header("Fear")]
+    public float rumbleBoost = 3f;             // the sand boils this much harder during the rumble
+    public float rumbleShake = 0.08f;          // camera shake during the rumble (m, right above it)
+    public float strikeShake = 0.4f;           // camera shake when the claw bursts out
 
     [Header("Feedback")]
     public GameObject wake;                    // sand thrown up while it moves towards a noise (particles only)
@@ -56,6 +70,10 @@ public class Geb : EnemyBase<Geb.GebState>
     WaterClaw waterClaw;
     ParticleSystem[] particles;
     ParticleSystem[] wakeParticles;
+    bool targetIsPlayer;       // the current noise is the player's steps
+    float wanderAgility;       // the steering force set in the prefab, for roaming
+    Vector3 playerVelocity;
+    Vector3 stepsPreviousPosition;
 
     protected override void Start()
     {
@@ -65,6 +83,7 @@ public class Geb : EnemyBase<Geb.GebState>
         {
             playerNoise = player.GetComponent<PlayerNoise>();
             playerHealth = player.GetComponent<Health>();
+            stepsPreviousPosition = player.position;
         }
         if (claw != null) waterClaw = claw.GetComponent<WaterClaw>();
         SetWake(State != GebState.Listening && State != GebState.Recovering);   // no sand thrown before it hears anything
@@ -86,6 +105,7 @@ public class Geb : EnemyBase<Geb.GebState>
     {
         base.Update();
         if (WorldTime.DeltaTime > 0f) StayInTerritory();
+        TrackPlayerVelocity();
         FollowWorldTime();
     }
 
@@ -144,7 +164,46 @@ public class Geb : EnemyBase<Geb.GebState>
         targetLoudness = loudness;
         targetAge = 0f;
         hasTarget = true;
+        targetIsPlayer = player != null && FlatDistance(position, player.position) < lockDistance;
         if (State == GebState.Listening) ChangeState(GebState.Tracking);
+    }
+
+    // ---------- Vibrations ----------
+
+    // The player's own speed (Time.deltaTime: the player is not frozen by the time stop)
+    void TrackPlayerVelocity()
+    {
+        if (player == null || Time.deltaTime <= 0f) return;
+        Vector3 velocity = (player.position - stepsPreviousPosition) / Time.deltaTime;
+        velocity.y = 0f;
+        if (velocity.sqrMagnitude > 400f) velocity = Vector3.zero;   // teleport (checkpoint, respawn)
+        playerVelocity = Vector3.Lerp(playerVelocity, velocity, 1f - Mathf.Exp(-10f * Time.deltaTime));
+        stepsPreviousPosition = player.position;
+    }
+
+    bool PlayerMakingNoise => playerNoise != null && playerNoise.Level != PlayerNoise.NoiseLevel.Silent && playerNoise.OnSand;
+
+    // Are the player's steps loud enough to reach Geb from where it is?
+    bool PlayerStepsHeard(bool runningOnly)
+    {
+        if (!PlayerMakingNoise) return false;
+        bool running = playerNoise.Level == PlayerNoise.NoiseLevel.Running;
+        if (runningOnly && !running) return false;
+        float intensity = running ? playerNoise.runIntensity : playerNoise.walkIntensity;
+        return intensity - FlatDistance(transform.position, player.position) / hearingRange > 0f;
+    }
+
+    // While the player keeps stepping on the sand, Geb follows the steps themselves, aiming where
+    // the player will be in `lead` seconds. A silent player leaves it on the last point it felt.
+    // During the rumble only running steps move it: a player who stops dead is left behind.
+    void FollowVibrations(float lead, bool runningOnly)
+    {
+        if (!targetIsPlayer || !PlayerStepsHeard(runningOnly)) return;
+        Vector3 aim = player.position + playerVelocity * Mathf.Clamp(lead, 0f, maxLead);
+        if (!FindSandPoint(aim, out Vector3 sandPoint)) return;
+        target = sandPoint;
+        targetAge = 0f;
+        hasTarget = true;
     }
 
     // Projects a noise onto the sand of the territory. A stone landing on a rock island
@@ -203,6 +262,9 @@ public class Geb : EnemyBase<Geb.GebState>
     void EnterListening()
     {
         hasTarget = false;
+        targetIsPlayer = false;
+        if (wanderAgility <= 0f) wanderAgility = steering.maxForce;
+        steering.maxForce = wanderAgility;
         SetWake(false);
     }
 
@@ -239,7 +301,9 @@ public class Geb : EnemyBase<Geb.GebState>
             return;
         }
 
+        FollowVibrations(FlatDistance(transform.position, target) / trackSpeed, false);
         steering.maxSpeed = trackSpeed;
+        steering.maxForce = lockedAgility;
         steering.Seek(target);
 
         // A rock island between Geb and the noise can stop it, or make it circle around the rock
@@ -255,13 +319,17 @@ public class Geb : EnemyBase<Geb.GebState>
         else if (RockInTheWay()) stuckTimer += dt;
         else stuckTimer = 0f;                  // open sand: just a detour, keep chasing
 
-        if (distance < strikeStartDistance || stuckTimer > stuckTime) ChangeState(GebState.Striking);
+        // On the player's steps it does not need to be right on them: the rumble keeps chasing
+        float startDistance = targetIsPlayer && PlayerStepsHeard(false) ? lockedStrikeDistance : strikeStartDistance;
+        if (distance < startDistance || stuckTimer > stuckTime) ChangeState(GebState.Striking);
     }
 
     void EnterStriking()
     {
         stateTimer = 0f;
         PlaySound(rumbleSound);
+        SetWakeBoost(rumbleBoost);             // the sand boils over it: something is coming
+        CameraShake.Shake(transform.position, rumbleShake, warningTime);
     }
 
     void TickStriking()
@@ -271,6 +339,7 @@ public class Geb : EnemyBase<Geb.GebState>
         targetAge += dt;
 
         // During the rumble Geb keeps following the noise: running away on the sand is not enough
+        FollowVibrations(warningTime - stateTimer, true);
         steering.maxSpeed = trackSpeed * warningSpeedFactor;
         if (FlatDistance(transform.position, target) > 0.3f) steering.Seek(target);
         else steering.Brake();
@@ -282,14 +351,18 @@ public class Geb : EnemyBase<Geb.GebState>
     {
         if (eruption != null) eruption.Play();
         PlaySound(strikeSound);
+        SetWakeBoost(1f);
+        CameraShake.Shake(transform.position, strikeShake, 0.5f);
         // The hand reaches for the player when it is close, else towards the noise it answered
         bool playerClose = player != null && FlatDistance(player.position, transform.position) <= strikeRadius;
         if (waterClaw != null) waterClaw.Strike(playerClose ? player.position : target);
 
-        // Only a player standing on the sand above Geb is hit: rock is safe
+        // Only a player standing on the sand above Geb is hit: rock is safe. A player still moving
+        // is caught in the whole hand; one who froze in place only right above it.
+        float reach = PlayerMakingNoise ? strikeRadius : silentStrikeRadius;
         if (player != null && playerHealth != null && playerHealth.IsAlive
             && playerNoise != null && playerNoise.OnSand
-            && FlatDistance(player.position, transform.position) <= strikeRadius)
+            && FlatDistance(player.position, transform.position) <= reach)
         {
             Vector3 away = player.position - transform.position;
             away.y = 0f;
@@ -303,6 +376,7 @@ public class Geb : EnemyBase<Geb.GebState>
             });
         }
         hasTarget = false;                     // this noise has been answered
+        targetIsPlayer = false;
         ChangeState(GebState.Recovering);
     }
 
@@ -317,7 +391,9 @@ public class Geb : EnemyBase<Geb.GebState>
         stateTimer += WorldTime.DeltaTime;
         targetAge += WorldTime.DeltaTime;
         steering.Brake();
-        if (stateTimer < recoverTime) return;
+        // Still feeling the player's steps: it dives back at once
+        float wait = hasTarget && targetIsPlayer && PlayerStepsHeard(false) ? recoverTime * 0.5f : recoverTime;
+        if (stateTimer < wait) return;
         ChangeState(hasTarget && targetAge < memoryTime ? GebState.Tracking : GebState.Listening);
     }
 
@@ -352,6 +428,24 @@ public class Geb : EnemyBase<Geb.GebState>
         Vector3 clamped = new Vector3(Mathf.Clamp(p.x, b.min.x, b.max.x), p.y, Mathf.Clamp(p.z, b.min.z, b.max.z));
         if (IsSand(clamped, out Vector3 ground)) clamped.y = ground.y;
         transform.position = clamped;
+    }
+
+    float[] wakeBaseRates;
+
+    void SetWakeBoost(float boost)
+    {
+        if (wake == null) return;
+        if (wakeParticles == null) wakeParticles = wake.GetComponentsInChildren<ParticleSystem>(true);
+        if (wakeBaseRates == null)
+        {
+            wakeBaseRates = new float[wakeParticles.Length];
+            for (int i = 0; i < wakeParticles.Length; i++) wakeBaseRates[i] = wakeParticles[i].emission.rateOverTimeMultiplier;
+        }
+        for (int i = 0; i < wakeParticles.Length; i++)
+        {
+            ParticleSystem.EmissionModule emission = wakeParticles[i].emission;
+            emission.rateOverTimeMultiplier = wakeBaseRates[i] * boost;
+        }
     }
 
     // The wake stops throwing sand but lets what is in the air fall back (no popping out)
