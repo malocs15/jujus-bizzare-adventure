@@ -19545,8 +19545,10 @@ MonoBehaviour:
   strikeDamage: 50
   recoverTime: 1
   lockDistance: 1.5
-  maxLead: 0.5
-  lockedAgility: 45
+  maxLead: 0.3
+  rumbleLead: 0.12
+  lockedAgility: 70
+  huntGain: 3
   lockedStrikeDistance: 3
   silentStrikeRadius: 1.2
   rumbleBoost: 3

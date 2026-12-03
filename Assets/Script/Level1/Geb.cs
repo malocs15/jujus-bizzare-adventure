@@ -5,7 +5,8 @@ using UnityEngine;
 // Listening: roams under the sand and listens to NoiseSystem.
 // Tracking: swims to the last noise it heard, with a visible wake. When the noise is the
 //   player's steps, it feels them through the sand and aims where the player is going: running
-//   circles around it does not work. Stopping dead when it rumbles leaves it striking ahead.
+//   circles or zigzags do not work. On open sand the only ways out are reaching rock, a decoy
+//   stone, or the time stop.
 // Striking: rumbles as a warning while still following the noise, then strikes from below.
 // Recovering: short pause, then back to listening.
 // Only the sand is dangerous: a player standing on rock is never hit.
@@ -40,8 +41,10 @@ public class Geb : EnemyBase<Geb.GebState>
 
     [Header("Vibrations")]
     public float lockDistance = 1.5f;          // a noise this close to the player comes from his own steps
-    public float maxLead = 0.5f;               // aims up to this many seconds ahead of a moving player
-    public float lockedAgility = 45f;          // steering force while it hunts (room for avoidance at full speed)
+    public float maxLead = 0.3f;               // aims up to this many seconds ahead of a moving player
+    public float rumbleLead = 0.12f;           // during the rumble it stays right under the player: zigzags do not shake it
+    public float lockedAgility = 70f;          // steering force while it hunts
+    public int huntGain = 3;                   // turns this much harder than a plain seek: a U-turn takes ~0.35 s
     public float lockedStrikeDistance = 3f;    // starts the rumble this close to a player it feels walking
     public float silentStrikeRadius = 1.2f;    // a player standing still is only caught right above the claw
 
@@ -168,6 +171,16 @@ public class Geb : EnemyBase<Geb.GebState>
         if (State == GebState.Listening) ChangeState(GebState.Tracking);
     }
 
+    // Seek with a stronger pull: SteeringAgent adds (desired - velocity) per Seek call, so calling it
+    // huntGain times turns Geb that much faster (still capped by maxForce). A slow U-turn at 12 m/s
+    // is what let a zigzagging player through. With a rock in the way it pulls normally, so the
+    // obstacle avoidance still steers it around the rock (rocks stay cover).
+    void Hunt(Vector3 point)
+    {
+        int pulls = RockInTheWay() ? 1 : Mathf.Max(1, huntGain);
+        for (int i = 0; i < pulls; i++) steering.Seek(point);
+    }
+
     // ---------- Vibrations ----------
 
     // The player's own speed (Time.deltaTime: the player is not frozen by the time stop)
@@ -184,21 +197,19 @@ public class Geb : EnemyBase<Geb.GebState>
     bool PlayerMakingNoise => playerNoise != null && playerNoise.Level != PlayerNoise.NoiseLevel.Silent && playerNoise.OnSand;
 
     // Are the player's steps loud enough to reach Geb from where it is?
-    bool PlayerStepsHeard(bool runningOnly)
+    bool PlayerStepsHeard()
     {
         if (!PlayerMakingNoise) return false;
         bool running = playerNoise.Level == PlayerNoise.NoiseLevel.Running;
-        if (runningOnly && !running) return false;
         float intensity = running ? playerNoise.runIntensity : playerNoise.walkIntensity;
         return intensity - FlatDistance(transform.position, player.position) / hearingRange > 0f;
     }
 
     // While the player keeps stepping on the sand, Geb follows the steps themselves, aiming where
     // the player will be in `lead` seconds. A silent player leaves it on the last point it felt.
-    // During the rumble only running steps move it: a player who stops dead is left behind.
-    void FollowVibrations(float lead, bool runningOnly)
+    void FollowVibrations(float lead)
     {
-        if (!targetIsPlayer || !PlayerStepsHeard(runningOnly)) return;
+        if (!targetIsPlayer || !PlayerStepsHeard()) return;
         Vector3 aim = player.position + playerVelocity * Mathf.Clamp(lead, 0f, maxLead);
         if (!FindSandPoint(aim, out Vector3 sandPoint)) return;
         target = sandPoint;
@@ -301,13 +312,13 @@ public class Geb : EnemyBase<Geb.GebState>
             return;
         }
 
-        FollowVibrations(FlatDistance(transform.position, target) / trackSpeed, false);
+        FollowVibrations(FlatDistance(transform.position, target) / trackSpeed);
         steering.maxSpeed = trackSpeed;
         steering.maxForce = lockedAgility;
-        steering.Seek(target);
+        Hunt(target);
 
         // A rock island between Geb and the noise can stop it, or make it circle around the rock
-        // (avoidance and seek cancel out). If it gets no closer, it gives up and strikes there:
+        // (avoidance and a normal-strength seek cancel out). If it gets no closer, it gives up and strikes there:
         // a stone landing behind a rock still diverts it. A player moving keeps the target moving,
         // so progress is measured against where the noise is now.
         float distance = FlatDistance(transform.position, target);
@@ -320,7 +331,7 @@ public class Geb : EnemyBase<Geb.GebState>
         else stuckTimer = 0f;                  // open sand: just a detour, keep chasing
 
         // On the player's steps it does not need to be right on them: the rumble keeps chasing
-        float startDistance = targetIsPlayer && PlayerStepsHeard(false) ? lockedStrikeDistance : strikeStartDistance;
+        float startDistance = targetIsPlayer && PlayerStepsHeard() ? lockedStrikeDistance : strikeStartDistance;
         if (distance < startDistance || stuckTimer > stuckTime) ChangeState(GebState.Striking);
     }
 
@@ -339,12 +350,24 @@ public class Geb : EnemyBase<Geb.GebState>
         targetAge += dt;
 
         // During the rumble Geb keeps following the noise: running away on the sand is not enough
-        FollowVibrations(warningTime - stateTimer, true);
-        // Slows down on arrival: at full speed it would overshoot a still target (stone, frozen player)
+        FollowVibrations(rumbleLead);
+        // Slows down on arrival at a still target (stone, frozen player): at full speed it would
+        // overshoot. A moving player gets the full speed, or Geb would fall behind.
         float distance = FlatDistance(transform.position, target);
-        steering.maxSpeed = Mathf.Min(trackSpeed * warningSpeedFactor, distance / Mathf.Max(warningTime - stateTimer, 0.05f) + 1f);
-        if (distance > 0.3f) steering.Seek(target);
-        else steering.Brake();
+        float fullSpeed = trackSpeed * warningSpeedFactor;
+        bool movingTarget = targetIsPlayer && PlayerStepsHeard();
+        if (movingTarget)
+        {
+            // Matches the player's speed once under them: stays there without sloshing past
+            steering.maxSpeed = Mathf.Min(fullSpeed, playerVelocity.magnitude + distance * 4f);
+            Hunt(target);
+        }
+        else
+        {
+            steering.maxSpeed = Mathf.Min(fullSpeed, distance / Mathf.Max(warningTime - stateTimer, 0.05f) + 1f);
+            if (distance > 0.3f) Hunt(target);
+            else steering.Brake();
+        }
 
         if (stateTimer >= warningTime) Strike();
     }
@@ -394,7 +417,7 @@ public class Geb : EnemyBase<Geb.GebState>
         targetAge += WorldTime.DeltaTime;
         steering.Brake();
         // Still feeling the player's steps: it dives back at once
-        float wait = hasTarget && targetIsPlayer && PlayerStepsHeard(false) ? recoverTime * 0.5f : recoverTime;
+        float wait = hasTarget && targetIsPlayer && PlayerStepsHeard() ? recoverTime * 0.5f : recoverTime;
         if (stateTimer < wait) return;
         ChangeState(hasTarget && targetAge < memoryTime ? GebState.Tracking : GebState.Listening);
     }
