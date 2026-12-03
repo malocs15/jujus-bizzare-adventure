@@ -14,6 +14,8 @@ Shader "JuJu/Toon"
     {
         [MainTexture] _BaseMap ("Texture", 2D) = "white" {}
         [MainColor] _BaseColor ("Color", Color) = (1, 1, 1, 1)
+        [Toggle] _WorldMapping ("World-space mapping (big level blocks)", Float) = 0
+        _WorldTextureSize ("World texture size (m)", Float) = 4
 
         [Header(Cel shading)]
         _ShadowColor ("Shadow tint", Color) = (0.55, 0.5, 0.68, 1)
@@ -44,6 +46,8 @@ Shader "JuJu/Toon"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor;
+            half _WorldMapping;
+            float _WorldTextureSize;
             half4 _ShadowColor;
             half _Bands;
             half _BandSoftness;
@@ -138,11 +142,26 @@ Shader "JuJu/Toon"
                 return light.color * lerp(_ShadowColor.rgb, half3(1.0h, 1.0h, 1.0h), Cel(amount));
             }
 
+            // Triplanar sampling in world space: the texture keeps the same size on a 60 m block
+            // and on a 1 m one, whatever the mesh UVs (the level is made of stretched cubes)
+            half4 SampleWorld(float3 positionWS, half3 normalWS)
+            {
+                float3 p = positionWS / max(_WorldTextureSize, 0.01);
+                half3 w = pow(abs(normalWS), 4.0h);
+                w /= (w.x + w.y + w.z);
+                return SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.zy) * w.x
+                     + SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.xz) * w.y
+                     + SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, p.xy) * w.z;
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
-                half4 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv) * _BaseColor;
                 half3 normalWS = normalize(input.normalWS);
+                half4 texel = _WorldMapping > 0.5h
+                    ? SampleWorld(input.positionWS, normalWS)
+                    : SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                half4 albedo = texel * _BaseColor;
                 half3 viewWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
