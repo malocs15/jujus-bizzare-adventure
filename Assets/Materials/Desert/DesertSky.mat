@@ -29,8 +29,8 @@ Material:
     - _AtmosphereThickness: 0.75
     - _Exposure: 1.3
     - _SunDisk: 2
-    - _SunSize: 0.05
-    - _SunSizeConvergence: 6
+    - _SunSize: 0.075
+    - _SunSizeConvergence: 4
     m_Colors:
     - _GroundColor: {r: 0.7, g: 0.58, b: 0.42, a: 1}
     - _SkyTint: {r: 0.55, g: 0.68, b: 0.9, a: 1}

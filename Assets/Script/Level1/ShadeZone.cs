@@ -12,6 +12,7 @@ public class ShadeZone : MonoBehaviour
     private static readonly List<ShadeZone> zones = new List<ShadeZone>();
 
     private BoxCollider area;
+    private Bounds box;   // the zones never move: their box is read once (cheap test every frame)
 
     void Awake()
     {
@@ -22,7 +23,11 @@ public class ShadeZone : MonoBehaviour
         gameObject.layer = LayerMask.NameToLayer("Ignore Raycast");
     }
 
-    void OnEnable() { zones.Add(this); }
+    void OnEnable()
+    {
+        box = area.bounds;
+        zones.Add(this);
+    }
     void OnDisable() { zones.Remove(this); }
 
     // Le point est-il dans au moins une zone d'ombre ?
@@ -31,15 +36,13 @@ public class ShadeZone : MonoBehaviour
         foreach (ShadeZone zone in zones)
         {
             if (!zone.area.enabled) continue;
-            // ClosestPoint renvoie le point lui-même quand il est à l'intérieur du collider
-            if ((zone.area.ClosestPoint(point) - point).sqrMagnitude < 0.0001f)
-                return true;
+            if (zone.box.Contains(point)) return true;
         }
         return false;
     }
 
     // Visible dans l'éditeur seulement : un pavé bleu transparent
-    void OnDrawGizmos()
+    void OnDrawGizmosSelected()
     {
         Collider c = GetComponent<Collider>();
         if (c == null) return;
