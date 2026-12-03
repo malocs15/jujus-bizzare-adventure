@@ -14,6 +14,9 @@ public class Projectile : MonoBehaviour, IDeflectable
     [Header("Dégâts")]
     public float damage = 20f;
 
+    [Header("Effects")]
+    public GameObject hitEffect;          // spawned where it breaks (ice shards for the icicles)
+
     [Header("Parade")]
     // 0 : simple réflexion sur la direction du coup ; 1 : droit sur celui qui l'avait tiré.
     // Entre les deux, on mélange les deux directions.
@@ -26,6 +29,12 @@ public class Projectile : MonoBehaviour, IDeflectable
 
     private Vector3 velocity;
     private float age;
+    private ParticleSystem[] trails;      // child particle systems (the icicles' frost trail)
+
+    void Awake()
+    {
+        trails = GetComponentsInChildren<ParticleSystem>();
+    }
 
     public void Launch(Vector3 direction, GameObject owner)
     {
@@ -63,13 +72,14 @@ public class Projectile : MonoBehaviour, IDeflectable
 
     void Update()
     {
+        FreezeTrails(WorldTime.Scale);
         float dt = WorldTime.DeltaTime;
         if (dt <= 0f) return; // arrêt du temps : figé
 
         age += dt;
         if (age > lifetime)
         {
-            Destroy(gameObject);
+            Break(transform.position, false);
             return;
         }
 
@@ -122,6 +132,35 @@ public class Projectile : MonoBehaviour, IDeflectable
                 // from a punch, and still find the shooter through Projectile.Owner
                 source = gameObject
             });
+        }
+        Break(point, true);
+    }
+
+    // The trail particles follow the time stop like the projectile itself
+    private void FreezeTrails(float scale)
+    {
+        foreach (ParticleSystem trail in trails)
+        {
+            ParticleSystem.MainModule main = trail.main;
+            main.simulationSpeed = scale;
+        }
+    }
+
+    // Leaves its trail behind to fade out, then disappears (the hit effect only when it hits something)
+    private void Break(Vector3 point, bool hit)
+    {
+        if (hit && hitEffect != null)
+        {
+            Quaternion facing = velocity.sqrMagnitude > 0.0001f ? Quaternion.LookRotation(-velocity) : Quaternion.identity;
+            Instantiate(hitEffect, point, facing);
+        }
+        foreach (ParticleSystem trail in trails)
+        {
+            trail.transform.SetParent(null, true);
+            trail.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            ParticleSystem.MainModule main = trail.main;
+            main.simulationSpeed = 1f;             // detached: no longer frozen with the projectile
+            Destroy(trail.gameObject, 2f);         // longer than any trail particle's lifetime
         }
         Destroy(gameObject);
     }
