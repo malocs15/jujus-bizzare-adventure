@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // A torch flame (S3-M3): the light breathes with Perlin noise so the oasis torches feel alive.
-// World object: it follows WorldTime, so it freezes with the time stop like the flames.
+// World object: it follows WorldTime, so it freezes with the time stop (the flame particles
+// do the same through WorldTimeParticles on the torch).
 [RequireComponent(typeof(Light))]
 public class TorchFlicker : MonoBehaviour
 {

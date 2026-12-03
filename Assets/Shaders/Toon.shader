@@ -158,9 +158,9 @@ Shader "JuJu/Toon"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 half3 normalWS = normalize(input.normalWS);
-                half4 texel = _WorldMapping > 0.5h
-                    ? SampleWorld(input.positionWS, normalWS)
-                    : SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
+                half4 texel;
+                [branch] if (_WorldMapping > 0.5h) texel = SampleWorld(input.positionWS, normalWS);   // 3 reads only when on
+                else texel = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv);
                 half4 albedo = texel * _BaseColor;
                 half3 viewWS = GetWorldSpaceNormalizeViewDir(input.positionWS);
 
