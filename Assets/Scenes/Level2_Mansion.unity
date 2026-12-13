@@ -368,15 +368,15 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 3752130778614314045, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 38.18781
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3752130778614314045, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 3752130778614314045, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -175.20137
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 3752130778614314045, guid: a11f1a2693330e1c097758dd977cb1e1, type: 3}
       propertyPath: m_LocalRotation.w
@@ -557,23 +557,23 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8962959903961960180, guid: 7ae9214898646b1239f4ffa698789855, type: 3}
       propertyPath: m_LocalPosition.x
-      value: 38.18781
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8962959903961960180, guid: 7ae9214898646b1239f4ffa698789855, type: 3}
       propertyPath: m_LocalPosition.y
-      value: -0
+      value: 2.5
       objectReference: {fileID: 0}
     - target: {fileID: 8962959903961960180, guid: 7ae9214898646b1239f4ffa698789855, type: 3}
       propertyPath: m_LocalPosition.z
-      value: -175.20137
+      value: -2
       objectReference: {fileID: 0}
     - target: {fileID: 8962959903961960180, guid: 7ae9214898646b1239f4ffa698789855, type: 3}
       propertyPath: m_LocalRotation.w
-      value: 1
+      value: 0.9961947
       objectReference: {fileID: 0}
     - target: {fileID: 8962959903961960180, guid: 7ae9214898646b1239f4ffa698789855, type: 3}
       propertyPath: m_LocalRotation.x
-      value: 0
+      value: 0.08715574
       objectReference: {fileID: 0}
     - target: {fileID: 8962959903961960180, guid: 7ae9214898646b1239f4ffa698789855, type: 3}
       propertyPath: m_LocalRotation.y
