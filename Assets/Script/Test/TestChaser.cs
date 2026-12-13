@@ -1,9 +1,9 @@
 using UnityEngine;
 
 // Test enemy: chases the player around obstacles and stops close to them (S1-J3).
-public class TestChaser : EnemyBase<TestChaser.State>
+public class TestChaser : EnemyBase<TestChaser.ChaserState>
 {
-    public enum State { Idle, Chase, Dead }
+    public enum ChaserState { Idle, Chase, Dead }
 
     [Header("Ranges")]
     public float detectRange = 15f;
@@ -11,28 +11,28 @@ public class TestChaser : EnemyBase<TestChaser.State>
 
     protected override void SetupStates()
     {
-        fsm.Add(State.Idle, tick: TickIdle);
-        fsm.Add(State.Chase, tick: TickChase);
-        fsm.Add(State.Dead, tick: () => steering.Brake());
-        ChangeState(State.Idle);
+        fsm.Add(ChaserState.Idle, tick: TickIdle);
+        fsm.Add(ChaserState.Chase, tick: TickChase);
+        fsm.Add(ChaserState.Dead, tick: () => steering.Brake());
+        ChangeState(ChaserState.Idle);
     }
 
     void TickIdle()
     {
         steering.Brake();
-        if (DistanceToPlayer < detectRange) ChangeState(State.Chase);
+        if (DistanceToPlayer < detectRange) ChangeState(ChaserState.Chase);
     }
 
     void TickChase()
     {
-        if (DistanceToPlayer > detectRange * 1.2f) ChangeState(State.Idle);
+        if (DistanceToPlayer > detectRange * 1.2f) ChangeState(ChaserState.Idle);
         else if (DistanceToPlayer < stopDistance) steering.Brake();
         else steering.Pursue(player.position, PlayerVelocity);
     }
 
     protected override void OnDied()
     {
-        ChangeState(State.Dead);
+        ChangeState(ChaserState.Dead);
         Destroy(gameObject, 1f);
     }
 

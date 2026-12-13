@@ -12,6 +12,7 @@ GameObject:
   - component: {fileID: 370510500932314518}
   - component: {fileID: 4944940612304043153}
   - component: {fileID: 3513267166208115076}
+  - component: {fileID: 7016011443651645936}
   m_Layer: 5
   m_Name: HUD
   m_TagString: Untagged
@@ -107,6 +108,26 @@ MonoBehaviour:
   m_BlockingMask:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!114 &7016011443651645936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1536443970418101015}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb1f0a060e03ad244b0bc100118ee3c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::HUD
+  healthFill: {fileID: 2196527234932922371}
+  energyFill: {fileID: 416627703725802678}
+  levelText: {fileID: 7651138454586139463}
+  bossPanel: {fileID: 9074325192529587914}
+  bossFill: {fileID: 1295746755656846468}
+  bossNameText: {fileID: 3848513850231071077}
+  objectiveText: {fileID: 1241281280392397538}
+  levelGaugeSlot: {fileID: 334749819516481995}
 --- !u!1 &1832504545328105188
 GameObject:
   m_ObjectHideFlags: 0
