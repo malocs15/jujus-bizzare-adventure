@@ -1,11 +1,11 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Put on a UI Button: loads a scene, starts a new game, or quits.
+// Put on a UI Button: loads a scene, starts a new game or a level (level select), or quits.
 [RequireComponent(typeof(Button))]
 public class SceneLink : MonoBehaviour
 {
-    public enum Mode { LoadScene, NewGame, Continue, Quit }
+    public enum Mode { LoadScene, NewGame, Continue, Quit, StartLevel }
 
     [Header("Action")]
     [SerializeField] Mode mode = Mode.LoadScene;
@@ -23,6 +23,7 @@ public class SceneLink : MonoBehaviour
         {
             case Mode.Continue: GameManager.Instance.ContinueGame(); break;
             case Mode.NewGame: GameManager.Instance.StartNewGame(sceneName); break;
+            case Mode.StartLevel: GameManager.Instance.StartLevel(sceneName); break;
             case Mode.Quit: Application.Quit(); break;
             default: GameManager.Instance.LoadScene(sceneName); break;
         }

@@ -106,7 +106,8 @@ public class ThirdPersonCamera : MonoBehaviour
         else if (Cursor.lockState == CursorLockMode.Locked)
         {
             // Delta souris en pixels ; x0.1 pour garder la même sensibilité que l'ancien axe "Mouse X/Y"
-            Vector2 look = lookAction.ReadValue<Vector2>() * LegacyMouseScale;
+            // GameSettings: the sensitivity chosen in the Settings menu (1 = as tuned here)
+            Vector2 look = lookAction.ReadValue<Vector2>() * LegacyMouseScale * GameSettings.MouseSensitivity;
             yaw += look.x * mouseSensitivity;
 
             // Juste après un lock-on vers le haut, le pitch revient en douceur dans ses bornes

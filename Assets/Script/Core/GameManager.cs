@@ -95,6 +95,16 @@ public class GameManager : MonoBehaviour
         LoadScene(firstScene);
     }
 
+    // Level select: straight into a level, with the player level it expects
+    // (the same as when the scene is played from the editor). The save is kept until the level saves.
+    public void StartLevel(string sceneName)
+    {
+        playerLevel = DefaultLevelFor(sceneName);
+        lastCheckpointId = "";
+        currentLevelScene = "";
+        LoadScene(sceneName);
+    }
+
     // Continue: back to the saved scene, level and checkpoint.
     public void ContinueGame()
     {
