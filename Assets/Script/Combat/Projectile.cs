@@ -34,6 +34,14 @@ public class Projectile : MonoBehaviour, IDeflectable
         FaceVelocity();
     }
 
+    // Owned but not moving yet: DIO's knives hang in the air before he launches them.
+    // The owner matters: a parried knife flies back at him.
+    public void Hold(GameObject owner)
+    {
+        velocity = Vector3.zero;
+        Owner = owner;
+    }
+
     // hitDirection : direction du coup qui renvoie le projectile (l'avant du Stand)
     public void Deflect(Vector3 hitDirection, GameObject newOwner)
     {
@@ -44,7 +52,10 @@ public class Projectile : MonoBehaviour, IDeflectable
 
         // 1. Réflexion : on inverse la composante de la vitesse le long de la direction du coup
         //    (v' = v - 2 (v·n) n). Un projectile reçu de face repart vers où il venait.
-        Vector3 reflected = Vector3.Reflect(velocity, hitDirection.normalized).normalized;
+        //    A projectile not launched yet (DIO's knives hang before flying) has no velocity: use the hit direction.
+        Vector3 reflected = velocity.sqrMagnitude > 0.0001f
+            ? Vector3.Reflect(velocity, hitDirection.normalized).normalized
+            : hitDirection.normalized;
 
         // 2. Aide à la visée : on corrige la direction vers le tireur précédent
         Vector3 direction = reflected;

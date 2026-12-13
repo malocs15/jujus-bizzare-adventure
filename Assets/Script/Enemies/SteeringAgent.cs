@@ -45,6 +45,21 @@ public class SteeringAgent : MonoBehaviour
         Seek(targetPosition + targetVelocity * prediction);
     }
 
+    // Run straight away from a point: the opposite of Seek.
+    public void Flee(Vector3 threat)
+    {
+        Vector3 desired = Keep(transform.position - threat).normalized * maxSpeed;
+        steering += desired - Velocity;
+    }
+
+    // Run away from where a moving threat will be: the opposite of Pursue (Reynolds evade).
+    public void Evade(Vector3 threatPosition, Vector3 threatVelocity)
+    {
+        float distance = Vector3.Distance(transform.position, threatPosition);
+        float prediction = distance / Mathf.Max(maxSpeed, 0.01f);
+        Flee(threatPosition + threatVelocity * prediction);
+    }
+
     // Roam randomly: aim at a point drifting on a circle in front of the agent (Reynolds wander).
     // dt is the caller's WorldTime delta, so wandering freezes with the time stop.
     public void Wander(float dt)
