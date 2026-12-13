@@ -57,6 +57,10 @@ public class Dio : EnemyBase<Dio.DioState>
     [Header("Stunned")]
     public float stunTime = 3f;
 
+    [Header("Ending")]
+    public string endingScene = "Ending";
+    public float endingDelay = 3f;          // lets the death animation play
+
     [Header("Look")]
     public Animator animator;
     public Renderer[] bodyRenderers;        // hidden while he teleports
@@ -124,7 +128,7 @@ public class Dio : EnemyBase<Dio.DioState>
         fsm.Add(DioState.Teleport, enter: EnterTeleport, tick: TickTeleport);
         fsm.Add(DioState.TimeStop, enter: EnterTimeStop, tick: TickTimeStopWarning, exit: HideShockwave);
         fsm.Add(DioState.Stunned, enter: EnterStunned, tick: TickStunned, exit: () => SetAnimatorBool("Stunned", false));
-        fsm.Add(DioState.Dead, enter: EnterDead, tick: () => steering.Brake());
+        fsm.Add(DioState.Dead, enter: EnterDead, tick: TickDead);
         ChangeState(DioState.Taunt);
     }
 
@@ -328,6 +332,7 @@ public class Dio : EnemyBase<Dio.DioState>
 
     void EnterDead()
     {
+        stateTimer = 0f;
         if (dioStopActive) EndDioTimeStop();
         SetBodyVisible(true);
         SetAnimatorBool("Dead", true);
@@ -335,6 +340,16 @@ public class Dio : EnemyBase<Dio.DioState>
         if (lockOn != null) lockOn.enabled = false;
         foreach (Collider c in GetComponentsInChildren<Collider>()) c.enabled = false;
         foreach (Projectile k in knives) if (k != null) Destroy(k.gameObject);
+    }
+
+    // The game is won: after the death animation, the ending scene
+    void TickDead()
+    {
+        steering.Brake();
+        float before = stateTimer;
+        stateTimer += WorldTime.DeltaTime;
+        if (before < endingDelay && stateTimer >= endingDelay && GameManager.Instance != null)
+            GameManager.Instance.LoadScene(endingScene);
     }
 
     // ---------- DIO's time stop ----------
