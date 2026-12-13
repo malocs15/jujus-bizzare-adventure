@@ -87,6 +87,10 @@ public class Dio : EnemyBase<Dio.DioState>
     Health playerHealth;
     TimeStopAbility playerTimeStop;
     LockOnTarget lockOn;
+    SunlightWeakness sun;
+
+    // Slower in a beam of sunlight (S2-J1)
+    float SunFactor => sun != null ? sun.SpeedFactor : 1f;
     float baseRunSpeed;
 
     protected override void Start()
@@ -94,6 +98,7 @@ public class Dio : EnemyBase<Dio.DioState>
         base.Start();
         baseRunSpeed = runSpeed;
         lockOn = GetComponent<LockOnTarget>();
+        sun = GetComponent<SunlightWeakness>();
         health.CanBeHurt = CanBeHurt;
         health.Damaged += OnDamaged;
         if (shockwave != null) shockwave.gameObject.SetActive(false);
@@ -151,11 +156,12 @@ public class Dio : EnemyBase<Dio.DioState>
 
     // ---------- Damage ----------
 
-    // Hurt by a parried knife, while stunned, or while frozen by the player's time stop
+    // Hurt by a parried knife, by sunlight, while stunned, or while frozen by the player's time stop
     bool CanBeHurt(DamageInfo info)
     {
         if (State == DioState.Dead) return false;
-        return State == DioState.Stunned || IsDeflectedKnife(info) || (WorldTime.Scale == 0f && !dioStopActive);
+        return State == DioState.Stunned || IsDeflectedKnife(info) || IsSunlight(info)
+            || (WorldTime.Scale == 0f && !dioStopActive);
     }
 
     void OnDamaged(DamageInfo info)
@@ -174,6 +180,11 @@ public class Dio : EnemyBase<Dio.DioState>
     {
         Projectile projectile = info.source != null ? info.source.GetComponent<Projectile>() : null;
         return projectile != null && projectile.WasDeflected;
+    }
+
+    static bool IsSunlight(DamageInfo info)
+    {
+        return info.source != null && info.source.GetComponent<SunlightZone>() != null;
     }
 
     // The player answered: if DIO was announcing his time stop, it is countered and he is stunned
@@ -221,7 +232,7 @@ public class Dio : EnemyBase<Dio.DioState>
 
         if (meleeTimer < 0f)
         {
-            steering.maxSpeed = runSpeed;
+            steering.maxSpeed = runSpeed * SunFactor;
             steering.Pursue(player.position, PlayerVelocity);
             if (DistanceToPlayer < meleeRange)
             {
@@ -257,7 +268,7 @@ public class Dio : EnemyBase<Dio.DioState>
         {
             if (DistanceToPlayer < volleyDistance && stateTimer < evadeTimeout)
             {
-                steering.maxSpeed = runSpeed;
+                steering.maxSpeed = runSpeed * SunFactor;
                 steering.Evade(player.position, PlayerVelocity);
                 return;
             }

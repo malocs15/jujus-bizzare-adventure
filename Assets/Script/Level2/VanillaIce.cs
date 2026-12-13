@@ -45,11 +45,16 @@ public class VanillaIce : EnemyBase<VanillaIce.VanillaIceState>
     Vector3 markBaseScale;
     Health playerHealth;
     LockOnTarget lockOn;
+    SunlightWeakness sun;
+
+    // Slower in a beam of sunlight (S2-J1)
+    float SunFactor => sun != null ? sun.SpeedFactor : 1f;
 
     protected override void Start()
     {
         base.Start();
         lockOn = GetComponent<LockOnTarget>();
+        sun = GetComponent<SunlightWeakness>();
         if (voidMark != null) markBaseScale = voidMark.localScale;
         if (player != null) playerHealth = player.GetComponentInParent<Health>();
 
@@ -98,7 +103,7 @@ public class VanillaIce : EnemyBase<VanillaIce.VanillaIceState>
         float warningStart = hiddenTime - chargeWarning;
         if (stateTimer < warningStart)
         {
-            steering.maxSpeed = stalkSpeed;
+            steering.maxSpeed = stalkSpeed * SunFactor;
             steering.Seek(player.position);
             return;
         }
@@ -125,7 +130,7 @@ public class VanillaIce : EnemyBase<VanillaIce.VanillaIceState>
     void TickCharging()
     {
         steering.Brake();
-        float step = chargeSpeed * WorldTime.DeltaTime;
+        float step = chargeSpeed * SunFactor * WorldTime.DeltaTime;
         Vector3 next = transform.position + chargeDirection * step;
 
         if (travelled >= chargeDistance || !InsideArena(next) || WallAhead(step))

@@ -104,6 +104,7 @@ GameObject:
   - component: {fileID: 8099139383898085701}
   - component: {fileID: 1693111553610910956}
   - component: {fileID: 1247116947651874844}
+  - component: {fileID: 6074190172009912923}
   m_Layer: 0
   m_Name: Dio
   m_TagString: Untagged
@@ -247,10 +248,26 @@ MonoBehaviour:
   shockwave: {fileID: 2847721427077122688}
   shockwaveMaxScale: 14
   stunTime: 3
+  endingScene: Ending
+  endingDelay: 3
   animator: {fileID: 812843544589256540}
   bodyRenderers:
   - {fileID: 8022273135548050705}
   - {fileID: 1115183305120698166}
+--- !u!114 &6074190172009912923
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4466406318187196754}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: baba976f0d6db6d469805eebcc5e292d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SunlightWeakness
+  damagePerSecond: 8
+  slowFactor: 0.5
 --- !u!1001 &6497948021776906957
 PrefabInstance:
   m_ObjectHideFlags: 0

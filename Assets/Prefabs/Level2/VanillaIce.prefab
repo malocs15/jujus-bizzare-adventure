@@ -195,6 +195,7 @@ GameObject:
   - component: {fileID: 8009593434255624089}
   - component: {fileID: 4512929275779552485}
   - component: {fileID: 6552173256737197399}
+  - component: {fileID: 3451555885732201402}
   m_Layer: 0
   m_Name: VanillaIce
   m_TagString: Untagged
@@ -336,3 +337,17 @@ MonoBehaviour:
   body: {fileID: 4987004600495605149}
   voidMark: {fileID: 1150983032223013879}
   markWarningScale: 2
+--- !u!114 &3451555885732201402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5621445917202678794}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: baba976f0d6db6d469805eebcc5e292d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SunlightWeakness
+  damagePerSecond: 8
+  slowFactor: 0.5
