@@ -104,7 +104,8 @@ public class VanillaIce : EnemyBase<VanillaIce.VanillaIceState>
         if (stateTimer < warningStart)
         {
             steering.maxSpeed = stalkSpeed * SunFactor;
-            steering.Seek(player.position);
+            // He never leaves his corridor, even if the player runs away from it
+            steering.Seek(arena != null ? arena.bounds.ClosestPoint(player.position) : player.position);
             return;
         }
 
